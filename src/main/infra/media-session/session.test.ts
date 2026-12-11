@@ -2,8 +2,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 // Mock the platform factory before importing session.ts.
 const factory = vi.hoisted(() => vi.fn())
+// Mock the dock bridge too: the real module imports `electron`, whose `app`
+// export is undefined under Vitest. On macOS `applyDockMenu` would then throw
+// on `app.dock`, so keep this test platform-independent.
+const setDockMenuState = vi.hoisted(() => vi.fn())
 
 vi.mock('./index', () => ({ createMediaSession: factory }))
+vi.mock('../dock', () => ({ setDockMenuState }))
 
 import {
   disposeMediaSession,
@@ -48,6 +53,12 @@ describe('media session singleton', () => {
   it('forwards a snapshot to the dock menu', () => {
     updateMediaSession({ title: 'Ep', artist: 'Pod', positionSec: 12, playing: true })
     expect(getMediaSessionSnapshot()).toMatchObject({ title: 'Ep', playing: true })
+    expect(setDockMenuState).toHaveBeenCalledWith({
+      title: 'Ep',
+      artist: 'Pod',
+      positionSec: 12,
+      playing: true
+    })
   })
 
   it('onMediaSessionCommand wires the adapter callback', () => {

@@ -43,6 +43,28 @@ jobs:
       - name: Compile (electron-vite)
         run: pnpm exec electron-vite build
 
+  # Platform-specific code paths (e.g. the macOS dock menu) are skipped on
+  # Linux because `process.platform !== 'darwin'` short-circuits. Run the unit
+  # suite on macOS too so those branches are actually exercised in CI.
+  macos:
+    name: macOS · unit tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: pnpm/action-setup@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22.21.1
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Unit / integration tests
+        run: pnpm test
+
   e2e:
     name: e2e (Electron golden path + smoke)
     needs: quality
