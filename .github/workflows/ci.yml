@@ -48,7 +48,11 @@ jobs:
   # suite on macOS too so those branches are actually exercised in CI.
   macos:
     name: macOS · unit tests
-    runs-on: macos-latest
+    # macos-latest is arm64; GitHub frequently fails to allocate arm64 hosted
+    # runners within 15 minutes and cancels the job before any step runs.
+    # macos-15-intel is the last x86_64 image (available through Aug 2027) and
+    # exercises the same darwin branches without the arm64 queue.
+    runs-on: macos-15-intel
     steps:
       - uses: actions/checkout@v5
 
