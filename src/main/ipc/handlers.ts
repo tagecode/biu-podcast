@@ -38,7 +38,6 @@ import {
   SetPausedInputSchema,
   SetSettingInputSchema,
   ShortcutSetInputSchema,
-  ShowContextMenuInputSchema,
   SaveQueueInputSchema,
   StorageActionInputSchema,
   UpdateActionInputSchema,
@@ -56,7 +55,6 @@ import { playlistService } from '../features/playlist/playlist.service'
 import { queueService } from '../features/queue/queue.service'
 import { settingsStore } from '../infra/settings/store'
 import { autoLaunch } from '../infra/auto-launch'
-import { showNativeContextMenu } from '../infra/context-menu'
 import { updateService } from '../infra/updater'
 import { getTrayInstance } from '../infra/tray'
 import { installApplicationMenu } from '../infra/menu'
@@ -528,13 +526,7 @@ export function registerClipboardHandlers(): void {
       clipboard.writeText(input.text)
     }
   )
-}
-
-export function registerContextMenuHandlers(): void {
-  registerHandler(IPC_CHANNELS.contextMenu.show, ShowContextMenuInputSchema, (event, input) => {
-    const win = BrowserWindow.fromWebContents(event.sender)
-    return showNativeContextMenu(win, input.items, input)
-  })
+  registerNoInputHandler(IPC_CHANNELS.clipboard.readText, () => clipboard.readText())
 }
 
 export function registerAllHandlers(): void {
@@ -555,5 +547,4 @@ export function registerAllHandlers(): void {
   registerShortcutHandlers()
   registerQueueHandlers()
   registerClipboardHandlers()
-  registerContextMenuHandlers()
 }

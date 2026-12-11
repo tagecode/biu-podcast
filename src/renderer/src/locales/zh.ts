@@ -26,6 +26,7 @@ export const zh = {
     close: '关闭'
   },
   menu: {
+    actions: '操作',
     cut: '剪切',
     copy: '复制',
     paste: '粘贴',

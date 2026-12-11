@@ -1,9 +1,9 @@
-import type { ContextMenuItem } from '@shared/ipc-contract'
+import type { ContextMenuItem } from '@/lib/context-menu'
 import type { Folder, Podcast } from '@shared/types'
 
 export type FolderFilter = 'all' | 'uncategorized' | string
 
-/** Native context menus are capped at 24 items (`ShowContextMenuInputSchema`). */
+/** Long folder lists collapse to a picker so the menu stays scannable. */
 export const FOLDER_MOVE_MENU_MAX = 24
 
 export interface PodcastFolderGroup {

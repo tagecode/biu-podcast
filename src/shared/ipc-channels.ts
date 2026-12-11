@@ -144,9 +144,7 @@ export const IPC_CHANNELS = {
     export: 'diagnostics:export'
   },
   clipboard: {
-    writeText: 'clipboard:write-text'
-  },
-  contextMenu: {
-    show: 'context-menu:show'
+    writeText: 'clipboard:write-text',
+    readText: 'clipboard:read-text'
   }
 } as const

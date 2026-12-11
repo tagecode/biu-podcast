@@ -1,8 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Episode, Podcast } from '@shared/types'
 import { CopiedToast } from '../components/CopiedToast'
+import { ContextMenuHost } from '@/components/ContextMenuHost'
 import { PodcastDetailPage } from './PodcastDetailPage'
 import { usePlaybackStore } from '@/features/playback/store'
 import { useSubscriptionStore } from '@/features/subscription/store'
@@ -56,8 +57,7 @@ describe('PodcastDetailPage copy link', () => {
         })),
         onChanged: vi.fn(() => () => {})
       },
-      clipboard: { writeText: vi.fn(async () => ({ ok: true as const, data: undefined })) },
-      contextMenu: { show: vi.fn(async () => ({ ok: true as const, data: null })) }
+      clipboard: { writeText: vi.fn(async () => ({ ok: true as const, data: undefined })) }
     } as unknown as Window['api']
     useSubscriptionStore.setState({
       podcasts: [makePodcast()],
@@ -95,16 +95,16 @@ describe('PodcastDetailPage copy link', () => {
       ok: true as const,
       data: { items: [episode], total: 1, unreadCount: 1, offset: 0, limit: 50, hasMore: false }
     }))
-    window.api.contextMenu.show = vi.fn(async () => ({ ok: true as const, data: 'copyLink' }))
-
     render(
       <>
         <CopiedToast />
         <PodcastDetailPage podcastId="pod-1" onBack={() => {}} />
+        <ContextMenuHost />
       </>
     )
 
     fireEvent.contextMenu(await screen.findByText('AI 周报'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: '复制链接' }))
     await waitFor(() => {
       expect(window.api.clipboard.writeText).toHaveBeenCalledWith('https://example.com/ep.mp3')
     })
@@ -118,27 +118,29 @@ describe('PodcastDetailPage copy link', () => {
       ok: true as const,
       data: { items: [episode], total: 1, unreadCount: 1, offset: 0, limit: 50, hasMore: false }
     }))
-    window.api.contextMenu.show = vi.fn(async () => ({ ok: true as const, data: 'addToQueue' }))
     usePlaybackStore.setState({ queueItems: [] })
 
-    render(<PodcastDetailPage podcastId="pod-1" onBack={() => {}} />)
+    render(
+      <>
+        <PodcastDetailPage podcastId="pod-1" onBack={() => {}} />
+        <ContextMenuHost />
+      </>
+    )
 
     fireEvent.contextMenu(await screen.findByText('AI 周报'))
+
+    const menu = await screen.findByRole('menu')
+    expect(within(menu).getByRole('menuitem', { name: '播放' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: '下载' })).toBeEnabled()
+    expect(within(menu).getByRole('menuitem', { name: '加入播放队列' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: '复制链接' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: '打开详情' })).toBeInTheDocument()
+
+    fireEvent.click(within(menu).getByRole('menuitem', { name: '加入播放队列' }))
 
     await waitFor(() => {
       expect(usePlaybackStore.getState().queueItems.map((item) => item.id)).toEqual(['ep-1'])
     })
-    expect(window.api.contextMenu.show).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: expect.arrayContaining([
-          { id: 'play', label: '播放' },
-          { id: 'download', label: '下载', enabled: true },
-          { id: 'addToQueue', label: '加入播放队列' },
-          { id: 'copyLink', label: '复制链接' },
-          { id: 'openDetail', label: '打开详情' }
-        ])
-      })
-    )
   })
 
   it('spins the refresh icon while the podcast feed is updating', async () => {
@@ -222,12 +224,17 @@ describe('PodcastDetailPage copy link', () => {
     window.api.note = {
       listByEpisode: vi.fn(async () => ({ ok: true as const, data: [] }))
     } as unknown as Window['api']['note']
-    window.api.contextMenu.show = vi.fn(async () => ({ ok: true as const, data: 'openDetail' }))
     usePlaybackStore.setState({ currentEpisode: playing, isPlaying: true })
 
-    render(<PodcastDetailPage podcastId="pod-1" onBack={() => {}} />)
+    render(
+      <>
+        <PodcastDetailPage podcastId="pod-1" onBack={() => {}} />
+        <ContextMenuHost />
+      </>
+    )
 
     fireEvent.contextMenu(await screen.findByText('另一集'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: '打开详情' }))
 
     await waitFor(() => {
       expect(screen.getByTestId('episode-row-ep-2')).toHaveClass('bg-amber-100')

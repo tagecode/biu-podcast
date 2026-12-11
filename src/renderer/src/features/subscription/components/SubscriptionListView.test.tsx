@@ -1,7 +1,8 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { EpisodeSearchHit, Podcast } from '@shared/types'
+import { ContextMenuHost } from '@/components/ContextMenuHost'
 import { SubscriptionListView } from './SubscriptionListView'
 import { useSubscriptionStore } from '../store'
 
@@ -55,7 +56,6 @@ describe('SubscriptionListView', () => {
   const refresh = vi.fn()
   const setPaused = vi.fn()
   const remove = vi.fn()
-  const showContextMenu = vi.fn()
 
   beforeEach(() => {
     vi.clearAllMocks()
@@ -69,7 +69,6 @@ describe('SubscriptionListView', () => {
     })
     setPaused.mockResolvedValue({ ok: true as const, data: undefined })
     remove.mockResolvedValue({ ok: true as const, data: undefined })
-    showContextMenu.mockResolvedValue({ ok: true as const, data: null })
     window.api = {
       subscription: {
         list,
@@ -81,8 +80,7 @@ describe('SubscriptionListView', () => {
         onChanged: vi.fn(() => () => undefined)
       },
       episode: { search },
-      clipboard: { writeText: vi.fn(async () => ({ ok: true as const, data: undefined })) },
-      contextMenu: { show: showContextMenu }
+      clipboard: { writeText: vi.fn(async () => ({ ok: true as const, data: undefined })) }
     } as unknown as Window['api']
     useSubscriptionStore.setState({
       podcasts: [],
@@ -131,35 +129,43 @@ describe('SubscriptionListView', () => {
     expect(search).toHaveBeenCalledWith({ query: 'AI', downloadedOnly: false })
   })
 
-  it('refreshes a podcast from the native context menu', async () => {
-    showContextMenu.mockResolvedValue({ ok: true as const, data: 'refresh' })
+  it('refreshes a podcast from the app context menu', async () => {
     list.mockResolvedValue({ ok: true as const, data: [makePodcast()] })
-    render(<SubscriptionListView onOpenPodcast={() => undefined} />)
+    render(
+      <>
+        <SubscriptionListView onOpenPodcast={() => undefined} />
+        <ContextMenuHost />
+      </>
+    )
 
     fireEvent.contextMenu(await screen.findByRole('button', { name: /科技早知道/ }))
+
+    const menu = await screen.findByRole('menu', { name: '操作' })
+    expect(within(menu).getByRole('menuitem', { name: '打开详情' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: '刷新' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: '复制链接' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: '暂停订阅' })).toBeInTheDocument()
+    expect(within(menu).getByRole('menuitem', { name: '取消订阅' })).toHaveClass('text-danger')
+
+    fireEvent.click(within(menu).getByRole('menuitem', { name: '刷新' }))
 
     await waitFor(() => {
       expect(refresh).toHaveBeenCalledWith({ podcastId: 'pod-1' })
     })
-    expect(showContextMenu).toHaveBeenCalledWith(
-      expect.objectContaining({
-        items: expect.arrayContaining([
-          { id: 'open', label: '打开详情' },
-          { id: 'refresh', label: '刷新' },
-          { id: 'copyLink', label: '复制链接' },
-          { id: 'pause', label: '暂停订阅' },
-          { id: 'remove', label: '取消订阅', danger: true }
-        ])
-      })
-    )
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument()
   })
 
   it('opens the unsubscribe dialog from the context menu without removing immediately', async () => {
-    showContextMenu.mockResolvedValue({ ok: true as const, data: 'remove' })
     list.mockResolvedValue({ ok: true as const, data: [makePodcast()] })
-    render(<SubscriptionListView onOpenPodcast={() => undefined} />)
+    render(
+      <>
+        <SubscriptionListView onOpenPodcast={() => undefined} />
+        <ContextMenuHost />
+      </>
+    )
 
     fireEvent.contextMenu(await screen.findByRole('button', { name: /科技早知道/ }))
+    fireEvent.click(await screen.findByRole('menuitem', { name: '取消订阅' }))
 
     expect(
       await screen.findByText(

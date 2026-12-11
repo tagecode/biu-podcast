@@ -19,7 +19,13 @@ import { AboutPage } from '@/features/settings/pages/AboutPage'
 import { OpmlImportPreviewDialog } from '@/features/subscription/components/OpmlImportPreviewDialog'
 import { SubscriptionListView } from '@/features/subscription/components/SubscriptionListView'
 import { useSubscriptionStore } from '@/features/subscription/store'
-import { isEditableContextTarget, showContextMenu } from '@/lib/context-menu'
+import { ContextMenuHost } from '@/components/ContextMenuHost'
+import {
+  isEditCommand,
+  isEditableContextTarget,
+  runEditCommand,
+  showContextMenu
+} from '@/lib/context-menu'
 import type { OpmlPreviewItem, OpmlPreviewResult } from '@shared/ipc-contract'
 
 declare module 'react' {
@@ -129,19 +135,49 @@ export function AppShell(): React.JSX.Element {
       if (!isEditableContextTarget(event.target)) return
       event.preventDefault()
       event.stopPropagation()
+      const target = event.target
+      const hasSelection = target.selectionStart !== target.selectionEnd
+      const dialog = target.closest<HTMLElement>('[role="dialog"]')
+      // Keyboard context-menu keys report (0, 0); anchor those at the field.
+      const rect = target.getBoundingClientRect()
+      const point =
+        event.clientX === 0 && event.clientY === 0
+          ? { clientX: rect.left + 8, clientY: rect.bottom + 2 }
+          : event
       void showContextMenu(
         [
-          { id: 'cut', label: t('menu.cut') },
-          { id: 'copy', label: t('menu.copy') },
+          { id: 'cut', label: t('menu.cut'), enabled: hasSelection },
+          { id: 'copy', label: t('menu.copy'), enabled: hasSelection },
           { id: 'paste', label: t('menu.paste') },
-          { id: 'selectAll', label: t('menu.selectAll') }
+          { id: 'selectAll', label: t('menu.selectAll'), enabled: target.value.length > 0 }
         ],
-        event
-      )
+        point,
+        dialog
+      ).then((id) => {
+        if (!id || !isEditCommand(id)) return
+        runEditCommand(id, target)
+      })
+    }
+    // Plain text selections keep a lightweight copy menu; feature handlers run
+    // first and preventDefault, so their richer menus are unaffected.
+    const onTextContextMenu = (event: MouseEvent): void => {
+      if (event.defaultPrevented || isEditableContextTarget(event.target)) return
+      const selection = window.getSelection()?.toString() ?? ''
+      if (!selection.trim()) return
+      event.preventDefault()
+      const dialog =
+        event.target instanceof Element
+          ? event.target.closest<HTMLElement>('[role="dialog"]')
+          : null
+      void showContextMenu([{ id: 'copy', label: t('menu.copy') }], event, dialog).then((id) => {
+        if (id === 'copy') void window.api.clipboard.writeText(selection)
+      })
     }
     document.addEventListener('contextmenu', onContextMenu, true)
+    document.addEventListener('contextmenu', onTextContextMenu)
     return () => {
       document.removeEventListener('contextmenu', onContextMenu, true)
+      document.removeEventListener('contextmenu', onTextContextMenu)
     }
   }, [t])
 
@@ -318,6 +354,7 @@ export function AppShell(): React.JSX.Element {
           space). */}
       {playbackView === 'mini' && route.name !== 'settings' ? <MiniPlayer /> : null}
       <CopiedToast />
+      <ContextMenuHost />
       <OpmlImportPreviewDialog
         key={opmlPreview?.filePath ?? 'opml-closed'}
         preview={opmlPreview}

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { AppShell } from './AppShell'
@@ -45,9 +45,7 @@ function stubApi(): Window['api'] {
     window: {
       isMaximized: vi.fn(async () => ({ ok: true as const, data: false }))
     },
-    contextMenu: {
-      show: vi.fn(async () => ({ ok: true as const, data: null }))
-    },
+    clipboard: { writeText: vi.fn(async () => ({ ok: true as const, data: undefined })) },
     platform: 'win32'
   } as unknown as Window['api']
 }
@@ -118,10 +116,44 @@ describe('AppShell editable context menu', () => {
     cleanup()
   })
 
-  it('shows cut/copy/paste/selectAll for an input portaled outside the shell', () => {
+  it('offers copy for a selected text range outside an input', async () => {
+    render(<AppShell />)
+
+    const paragraph = document.createElement('p')
+    paragraph.textContent = '可复制文本'
+    document.body.appendChild(paragraph)
+    const range = document.createRange()
+    range.selectNodeContents(paragraph)
+    const selection = window.getSelection()!
+    selection.removeAllRanges()
+    selection.addRange(range)
+
+    try {
+      fireEvent.contextMenu(paragraph)
+
+      const menu = await screen.findByRole('menu', { name: '操作' })
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent)
+      ).toEqual(['复制'])
+      fireEvent.click(within(menu).getByRole('menuitem', { name: '复制' }))
+
+      await waitFor(() => {
+        expect(window.api.clipboard.writeText).toHaveBeenCalledWith('可复制文本')
+      })
+    } finally {
+      selection.removeAllRanges()
+      paragraph.remove()
+    }
+  })
+
+  it('shows app-rendered cut/copy/paste/selectAll for an input portaled outside the shell', async () => {
     render(<AppShell />)
 
     const input = document.createElement('input')
+    input.value = 'hello'
+    input.setSelectionRange(1, 3)
     document.body.appendChild(input)
 
     expect(screen.getByTestId('app-shell').contains(input)).toBe(false)
@@ -129,9 +161,19 @@ describe('AppShell editable context menu', () => {
     try {
       fireEvent.contextMenu(input)
 
-      expect(window.api.contextMenu.show).toHaveBeenCalled()
-      const payload = vi.mocked(window.api.contextMenu.show).mock.calls[0][0]
-      expect(payload.items.map((item) => item.id)).toEqual(['cut', 'copy', 'paste', 'selectAll'])
+      const menu = await screen.findByRole('menu', { name: '操作' })
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((item) => item.textContent)
+      ).toEqual(['剪切', '复制', '粘贴', '全选'])
+      expect(within(menu).getByRole('menuitem', { name: '剪切' })).toBeEnabled()
+
+      fireEvent.click(within(menu).getByRole('menuitem', { name: '全选' }))
+
+      await waitFor(() => expect(input.selectionStart).toBe(0))
+      expect(input.selectionEnd).toBe(5)
+      expect(screen.queryByRole('menu')).not.toBeInTheDocument()
     } finally {
       input.remove()
     }

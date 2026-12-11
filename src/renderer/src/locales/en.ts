@@ -28,6 +28,7 @@ export const en: TranslationSchema = {
     close: 'Close'
   },
   menu: {
+    actions: 'Actions',
     cut: 'Cut',
     copy: 'Copy',
     paste: 'Paste',

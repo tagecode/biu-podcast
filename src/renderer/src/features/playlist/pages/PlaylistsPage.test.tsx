@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { Playlist, PlaylistItem } from '@shared/types'
 
 import { useDownloadStore } from '@/features/download/store'
+import { ContextMenuHost } from '@/components/ContextMenuHost'
 
 import { PlaylistsPage } from './PlaylistsPage'
 import { usePlaylistStore } from '../store'
@@ -36,7 +37,6 @@ describe('PlaylistsPage context menu', () => {
   const deletePlaylist = vi.fn()
   const listItems = vi.fn()
   const removeItem = vi.fn()
-  const showContextMenu = vi.fn()
   const enqueueMany = vi.fn()
 
   beforeEach(() => {
@@ -45,7 +45,6 @@ describe('PlaylistsPage context menu', () => {
     deletePlaylist.mockResolvedValue({ ok: true as const, data: undefined })
     listItems.mockResolvedValue({ ok: true as const, data: [makeItem()] })
     removeItem.mockResolvedValue({ ok: true as const, data: undefined })
-    showContextMenu.mockResolvedValue({ ok: true as const, data: null })
     enqueueMany.mockResolvedValue({ enqueued: 1, skipped: 0 })
     window.api = {
       playlist: {
@@ -54,8 +53,7 @@ describe('PlaylistsPage context menu', () => {
         delete: deletePlaylist,
         listItems,
         removeItem
-      },
-      contextMenu: { show: showContextMenu }
+      }
     } as unknown as Window['api']
     usePlaylistStore.setState({
       playlists: [makePlaylist()],
@@ -72,10 +70,15 @@ describe('PlaylistsPage context menu', () => {
   })
 
   it('renames a playlist from the context menu with the app dialog', async () => {
-    showContextMenu.mockResolvedValueOnce({ ok: true as const, data: 'rename' })
-    render(<PlaylistsPage onBack={() => undefined} />)
+    render(
+      <>
+        <PlaylistsPage onBack={() => undefined} />
+        <ContextMenuHost />
+      </>
+    )
 
     fireEvent.contextMenu(screen.getByText('晚间'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: '重命名' }))
     const input = await screen.findByLabelText('列表名称')
     fireEvent.change(input, { target: { value: '夜间' } })
     fireEvent.click(screen.getByRole('button', { name: '确定' }))
@@ -85,10 +88,15 @@ describe('PlaylistsPage context menu', () => {
   })
 
   it('deletes a playlist from the context menu with the app dialog', async () => {
-    showContextMenu.mockResolvedValueOnce({ ok: true as const, data: 'delete' })
-    render(<PlaylistsPage onBack={() => undefined} />)
+    render(
+      <>
+        <PlaylistsPage onBack={() => undefined} />
+        <ContextMenuHost />
+      </>
+    )
 
     fireEvent.contextMenu(screen.getByText('晚间'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: '删除播放列表' }))
     const dialog = await screen.findByRole('dialog')
     fireEvent.click(within(dialog).getByRole('button', { name: '删除播放列表' }))
     await waitFor(() => {
@@ -97,11 +105,16 @@ describe('PlaylistsPage context menu', () => {
   })
 
   it('removes an episode from the playlist via the item context menu', async () => {
-    showContextMenu.mockResolvedValueOnce({ ok: true as const, data: 'removeFromPlaylist' })
-    render(<PlaylistsPage onBack={() => undefined} />)
+    render(
+      <>
+        <PlaylistsPage onBack={() => undefined} />
+        <ContextMenuHost />
+      </>
+    )
 
     fireEvent.click(screen.getByText('晚间'))
     fireEvent.contextMenu(await screen.findByText('第一集'))
+    fireEvent.click(await screen.findByRole('menuitem', { name: '移除' }))
     await waitFor(() => {
       expect(removeItem).toHaveBeenCalledWith({ playlistId: 'pl-1', episodeId: 'ep-1' })
     })
