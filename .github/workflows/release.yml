@@ -42,7 +42,7 @@ jobs:
           - os: ubuntu-latest
             platform: linux
             arch: x64
-            build_cmd: pnpm exec electron-builder --linux AppImage deb --publish never
+            build_cmd: pnpm exec electron-builder --linux AppImage deb rpm --publish never
 
     runs-on: ${{ matrix.os }}
     steps:
@@ -77,6 +77,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Install RPM tooling (Linux)
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y rpm xz-utils
+
       - name: Build SMTC companion (.NET, Windows only)
         if: runner.os == 'Windows'
         shell: bash
@@ -98,6 +102,7 @@ jobs:
             dist/*.zip
             dist/*.AppImage
             dist/*.deb
+            dist/*.rpm
             dist/*.yml
           if-no-files-found: error
 
@@ -151,14 +156,15 @@ jobs:
           cat > NOTES.md <<'EOF'
           ## 安装说明
 
-          产物命名：`biu-podcast-v{version}-...`（Windows 为 `biu-podcast-v{version}-setup.exe`）
+          产物命名：`BiuPodcast-v{version}-<os>-<arch>[-setup|-portable].<ext>`，其中 `<os>` 为 `windows`、`macos` 或 `linux`。
 
           | 平台 | 架构 | 格式 |
           |------|------|------|
           | Windows | x64 | `.exe`（NSIS 安装包，可选择安装目录） |
+          | Windows | x64 | `.exe`（Portable 绿色版，免安装） |
           | macOS | arm64 | `.dmg` / `.zip`（Apple Silicon） |
           | macOS | x64 | `.dmg` / `.zip`（Intel） |
-          | Linux | x64 | `.AppImage` / `.deb` |
+          | Linux | x64 | `.AppImage` / `.deb` / `.rpm` |
 
           > 未签名构建：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许；Windows 若有 SmartScreen 提示，选择「更多信息 → 仍要运行」。
           EOF
@@ -181,12 +187,12 @@ jobs:
           # Collect artifacts to upload. mac-arm64 and mac-x64 each produce a
           # latest-mac.yml; both would flatten to the same filename, so keep
           # only the x64 one (mirrors what the previous release published).
-          # Read into a bash array to preserve filenames with spaces (e.g.
-          # "博播 BiuPodcast-1.0.0-mac.zip").
+          # Read into a bash array to preserve filenames with spaces.
           mapfile -t FILES < <(
             find artifacts -type f \
               \( -name '*.exe' -o -name '*.dmg' -o -name '*.zip' \
-                 -o -name '*.AppImage' -o -name '*.deb' -o -name 'latest*.yml' \) \
+                 -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
+                 -o -name 'latest*.yml' \) \
               ! -path 'artifacts/mac-arm64/latest-mac.yml' \
               ! -name 'builder-debug.yml' | sort
           )

@@ -19,6 +19,9 @@ files:
 asarUnpack:
   - resources/**
 win:
+  target:
+    - nsis
+    - portable
   extraResources:
     # SMTC companion process (Windows System Media Transport Controls bridge).
     - from: companion-win/bin/publish
@@ -37,7 +40,7 @@ win:
   # signingHashAlgorithms: [sha256]
   # publisherName: 'Your Legal Entity Name'
 nsis:
-  artifactName: ${name}-v${version}-setup.${ext}
+  artifactName: BiuPodcast-v${version}-windows-${arch}-setup.${ext}
   shortcutName: ${productName}
   uninstallDisplayName: ${productName}
   createDesktopShortcut: always
@@ -46,6 +49,7 @@ nsis:
   allowToChangeInstallationDirectory: true
   deleteAppDataOnUninstall: false
 mac:
+  artifactName: BiuPodcast-v${version}-macos-${arch}.${ext}
   entitlementsInherit: build/entitlements.mac.plist
   extendInfo:
     - NSCameraUsageDescription: Application requests access to the device's camera.
@@ -61,15 +65,22 @@ mac:
   notarize: false
   # identity: null  # set to Developer ID Application: … when enabling signing
 dmg:
-  artifactName: ${name}-v${version}-${arch}.${ext}
+  artifactName: BiuPodcast-v${version}-macos-${arch}.${ext}
 linux:
   target:
     - AppImage
     - deb
+    - rpm
   maintainer: tagecode
   category: Audio
 appImage:
-  artifactName: ${name}-v${version}.${ext}
+  artifactName: BiuPodcast-v${version}-linux-${arch}.${ext}
+deb:
+  artifactName: BiuPodcast-v${version}-linux-${arch}.${ext}
+rpm:
+  artifactName: BiuPodcast-v${version}-linux-${arch}.${ext}
+portable:
+  artifactName: BiuPodcast-v${version}-windows-${arch}-portable.${ext}
 npmRebuild: false
 publish:
   provider: github

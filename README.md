@@ -31,10 +31,12 @@
 
 | 平台    | 架构  | 格式                             |
 | ------- | ----- | -------------------------------- |
-| Windows | x64   | `.exe`（NSIS 安装包，可自选目录） |
+| Windows | x64   | `.exe`（NSIS 安装包，可自选目录 / Portable 绿色版） |
 | macOS   | arm64 | `.dmg` / `.zip`（Apple Silicon） |
 | macOS   | x64   | `.dmg` / `.zip`（Intel）         |
-| Linux   | x64   | `.AppImage` / `.deb`             |
+| Linux   | x64   | `.AppImage` / `.deb` / `.rpm`    |
+
+产物统一按 `BiuPodcast-v{version}-{os}-{arch}` 命名；`latest*.yml` 是自动更新元数据，文件名由更新协议固定。
 
 > 安装包目前未签名：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许；Windows 若有 SmartScreen 提示，选择「更多信息 → 仍要运行」。
 
@@ -59,7 +61,7 @@ pnpm test:e2e
 # 构建当前平台安装包
 pnpm build:win    # Windows
 pnpm build:mac    # macOS
-pnpm build:linux  # Linux（AppImage + deb）
+pnpm build:linux  # Linux（AppImage + deb + rpm）
 ```
 
 ## 🧪 质量保障

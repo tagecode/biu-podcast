@@ -2,6 +2,16 @@
 
 本项目的所有显著变更都会记录在此文件。格式基于 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [2.4.1] - 2026-12-11
+
+### 构建与发布
+
+- 统一发布产物命名为 `BiuPodcast-v{version}-{os}-{arch}...`，消除 `biu-podcast` 与 `BiuPodcast` 混用
+- Windows 增加 Portable 绿色版（免安装单文件），与 NSIS 安装包同时发布
+- Linux 增加 RPM 包，并在 Release workflow 中安装 RPM 构建工具
+- macOS 的 `.dmg` / `.zip`、Linux 的 `.AppImage` / `.deb` / `.rpm` 文件名补齐系统与架构标识
+- 自动更新元数据 `latest*.yml` 保持协议固定名称，不改名
+
 ## [2.4.0] - 2026-12-11
 
 ### 新增
