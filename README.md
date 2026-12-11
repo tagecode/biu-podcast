@@ -38,6 +38,8 @@
 
 产物统一按 `BiuPodcast-v{version}-{os}-{arch}` 命名；`latest*.yml` 是自动更新元数据，文件名由更新协议固定。
 
+Windows 安装版与 macOS ZIP 会同时发布 `.blockmap`，供 electron-updater 做差分下载；Linux AppImage 的 blockmap 内嵌在文件中，无需单独文件。Portable 版不参与自动更新。
+
 > 安装包目前未签名：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许；Windows 若有 SmartScreen 提示，选择「更多信息 → 仍要运行」。
 
 ## 🔨 从源码构建

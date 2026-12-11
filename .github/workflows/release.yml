@@ -92,6 +92,18 @@ jobs:
       - name: Package installer
         run: ${{ matrix.build_cmd }}
 
+      - name: Verify differential update blockmaps
+        if: matrix.platform != 'linux'
+        shell: bash
+        run: |
+          shopt -s nullglob
+          BLOCKMAPS=(dist/*.blockmap)
+          if [ ${#BLOCKMAPS[@]} -eq 0 ]; then
+            echo "::error::No .blockmap generated for ${{ matrix.platform }}/${{ matrix.arch }}; differential updates would be unavailable."
+            exit 1
+          fi
+          node scripts/verify-blockmaps.mjs "${BLOCKMAPS[@]}"
+
       - name: Upload artifacts
         uses: actions/upload-artifact@v6
         with:
@@ -103,6 +115,7 @@ jobs:
             dist/*.AppImage
             dist/*.deb
             dist/*.rpm
+            dist/*.blockmap
             dist/*.yml
           if-no-files-found: error
 
@@ -167,6 +180,8 @@ jobs:
           | Linux | x64 | `.AppImage` / `.deb` / `.rpm` |
 
           > 未签名构建：macOS 首次打开需在「系统设置 → 隐私与安全性」中允许；Windows 若有 SmartScreen 提示，选择「更多信息 → 仍要运行」。
+
+          Windows 安装版与 macOS ZIP 同时提供 `.blockmap`，用于 electron-updater 差分下载；Linux AppImage 的 blockmap 已内嵌在文件中。
           EOF
 
       # gh is preinstalled on runners and auto-auth'd via GITHUB_TOKEN
@@ -192,7 +207,7 @@ jobs:
             find artifacts -type f \
               \( -name '*.exe' -o -name '*.dmg' -o -name '*.zip' \
                  -o -name '*.AppImage' -o -name '*.deb' -o -name '*.rpm' \
-                 -o -name 'latest*.yml' \) \
+                 -o -name '*.blockmap' -o -name 'latest*.yml' \) \
               ! -path 'artifacts/mac-arm64/latest-mac.yml' \
               ! -name 'builder-debug.yml' | sort
           )
