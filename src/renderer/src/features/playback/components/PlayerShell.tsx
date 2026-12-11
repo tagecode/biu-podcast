@@ -22,10 +22,11 @@ import {
   SelectTrigger,
   SelectValue
 } from '@/components/ui/select'
-import { cn } from '@/lib/utils'
-import { formatDuration } from '@/lib/format'
-import { resolveCoverUrl } from '@/lib/cover-url'
+import { Slider } from '@/components/ui/slider'
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
+import { resolveCoverUrl } from '@/lib/cover-url'
+import { formatDuration } from '@/lib/format'
+import { cn } from '@/lib/utils'
 
 import { bindAudioEvents, usePlaybackStore } from '../store'
 import { useDownloadStore } from '@/features/download/store'
@@ -269,6 +270,8 @@ export function FullScreenPlayer(): React.JSX.Element | null {
   // Keyboard shortcuts: Space = play/pause, ←/→ = ±10s, ↑/↓ = volume.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
+      // Radix Slider handles its own arrow keys; don't seek twice.
+      if (event.target instanceof Element && event.target.closest('[role="slider"]')) return
       const state = usePlaybackStore.getState()
       if (event.code === 'Space') {
         event.preventDefault()
@@ -331,13 +334,14 @@ export function FullScreenPlayer(): React.JSX.Element | null {
         </h1>
         <p className="mt-2 text-base text-muted">{currentPodcast.title}</p>
         <div className="mt-8 w-full max-w-xl">
-          <input
-            type="range"
+          <Slider
             min={0}
             max={Math.max(durationSec, 1)}
-            value={currentTimeSec}
-            className="w-full accent-amber-600"
-            onChange={(event) => seek(Number(event.target.value))}
+            step={1}
+            value={[currentTimeSec]}
+            aria-label={t('playback.seek')}
+            onValueChange={(values) => seek(values[0] ?? 0)}
+            className="py-2"
           />
           <div className="mt-2 flex justify-between font-mono text-xs text-muted">
             <span>{formatDuration(currentTimeSec)}</span>

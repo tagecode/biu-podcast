@@ -210,7 +210,10 @@ describe('SubscriptionListView', () => {
     render(<SubscriptionListView onOpenPodcast={() => undefined} />)
 
     expect(await screen.findByRole('button', { name: /新闻早餐/ })).toBeInTheDocument()
-    fireEvent.change(screen.getByLabelText('筛选分类'), { target: { value: 'f-tech' } })
+    const filter = screen.getByLabelText('筛选分类')
+    fireEvent.pointerDown(filter)
+    fireEvent.click(filter)
+    fireEvent.click(await screen.findByRole('option', { name: '技术' }))
     expect(screen.getByRole('button', { name: /科技早知道/ })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: /新闻早餐/ })).not.toBeInTheDocument()
   })

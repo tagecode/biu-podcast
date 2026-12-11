@@ -9,6 +9,7 @@ export default defineConfig({
       provider: 'v8',
       include: [
         'src/main/features/subscription/*.ts',
+        'src/main/features/discovery/*.ts',
         'src/main/features/episode/*.ts',
         'src/main/features/playback/*.ts',
         'src/main/features/download/*.ts',

@@ -16,6 +16,7 @@ import {
   GetEpisodeInputSchema,
   GetChaptersInputSchema,
   SearchEpisodesInputSchema,
+  SearchPodcastsInputSchema,
   ImportBackupInputSchema,
   IPC_CHANNELS,
   ImportOpmlItemsInputSchema,
@@ -47,6 +48,7 @@ import {
 } from '@shared/ipc-contract'
 
 import { dataPortabilityService } from '../features/data-portability/data-portability.service'
+import { DiscoveryService } from '../features/discovery/discovery.service'
 import { downloadService } from '../features/download/download.service'
 import { episodeService } from '../features/episode/episode.service'
 import { playbackService } from '../features/playback/playback.service'
@@ -184,6 +186,16 @@ export function registerSubscriptionHandlers(): void {
       subscriptionService.setPodcastFolder(input.podcastId, input.folderId)
       broadcast(IPC_CHANNELS.subscription.changed, subscriptionService.list())
     }
+  )
+}
+
+export function registerDiscoveryHandlers(): void {
+  const discovery = new DiscoveryService({
+    listSubscribedFeedUrls: () => subscriptionService.list().map((podcast) => podcast.feedUrl)
+  })
+
+  registerHandler(IPC_CHANNELS.discovery.search, SearchPodcastsInputSchema, async (_event, input) =>
+    discovery.search(input.query, input.limit, input.country)
   )
 }
 
@@ -527,6 +539,7 @@ export function registerContextMenuHandlers(): void {
 
 export function registerAllHandlers(): void {
   registerSubscriptionHandlers()
+  registerDiscoveryHandlers()
   registerEpisodeHandlers()
   registerPlaybackHandlers()
   registerMediaSessionHandlers()

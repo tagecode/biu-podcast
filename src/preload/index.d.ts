@@ -9,6 +9,7 @@ import type {
   CreateNoteInput,
   CreatePlaylistInput,
   DeleteFolderInput,
+  DiscoverSearchResult,
   DownloadTaskIdInput,
   DownloadHistoryInput,
   EnqueueDownloadInput,
@@ -17,6 +18,7 @@ import type {
   GetAdjacentInput,
   GetChaptersInput,
   SearchEpisodesInput,
+  SearchPodcastsInput,
   GetEpisodeInput,
   ImportBackupInput,
   ImportOpmlItemsInput,
@@ -100,6 +102,9 @@ declare global {
         setPodcastFolder: (input: SetPodcastFolderInput) => Promise<IpcResult<void>>
         onChanged: (callback: (podcasts: Podcast[]) => void) => () => void
         onDeepLinkSubscribe: (callback: (feedUrl: string) => void) => () => void
+      }
+      discovery: {
+        search: (input: SearchPodcastsInput) => Promise<IpcResult<DiscoverSearchResult>>
       }
       episode: {
         listByPodcast: (input: ListEpisodesInput) => Promise<IpcResult<EpisodeListPage>>

@@ -1,4 +1,4 @@
-import { Plus, Trash2, ListMusic, Download } from 'lucide-react'
+import { Download, ListMusic, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { showContextMenu } from '@/lib/context-menu'
 import { cn } from '@/lib/utils'
-import type { PlaylistItem } from '@shared/types'
+import type { Playlist, PlaylistItem } from '@shared/types'
 
 import { useDownloadStore } from '@/features/download/store'
 import * as playlistApi from '../api'
+import { DeletePlaylistDialog } from '../components/DeletePlaylistDialog'
+import { PlaylistNameDialog } from '../components/PlaylistNameDialog'
 import { usePlaylistStore } from '../store'
 
 interface PlaylistsPageProps {
@@ -24,6 +26,8 @@ export function PlaylistsPage({ onBack }: PlaylistsPageProps): React.JSX.Element
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [items, setItems] = useState<PlaylistItem[]>([])
   const [dragIndex, setDragIndex] = useState<number | null>(null)
+  const [renameTarget, setRenameTarget] = useState<Playlist | null>(null)
+  const [deleteTarget, setDeleteTarget] = useState<Playlist | null>(null)
   const enqueueMany = useDownloadStore((state) => state.enqueueMany)
 
   useEffect(() => {
@@ -51,19 +55,8 @@ export function PlaylistsPage({ onBack }: PlaylistsPageProps): React.JSX.Element
     setCreating(false)
   }
 
-  const handleRename = async (playlistId: string): Promise<void> => {
-    const name = window.prompt(
-      t('playlist.namePlaceholder'),
-      playlists.find((p) => p.id === playlistId)?.name
-    )
-    if (name && name.trim()) await rename(playlistId, name.trim())
-  }
-
-  const handleRemove = async (playlistId: string): Promise<void> => {
-    if (!window.confirm(t('playlist.deleteConfirm'))) return
-    await remove(playlistId)
-    if (selectedId === playlistId) setSelectedId(null)
-  }
+  const openRename = (playlist: Playlist): void => setRenameTarget(playlist)
+  const openDelete = (playlist: Playlist): void => setDeleteTarget(playlist)
 
   const handleReorder = useCallback(
     async (from: number, to: number): Promise<void> => {
@@ -88,8 +81,10 @@ export function PlaylistsPage({ onBack }: PlaylistsPageProps): React.JSX.Element
       ],
       event
     )
-    if (id === 'rename') await handleRename(playlistId)
-    if (id === 'delete') await handleRemove(playlistId)
+    const playlist = playlists.find((p) => p.id === playlistId)
+    if (!playlist) return
+    if (id === 'rename') openRename(playlist)
+    if (id === 'delete') openDelete(playlist)
   }
 
   const showPlaylistItemMenu = async (
@@ -180,10 +175,10 @@ export function PlaylistsPage({ onBack }: PlaylistsPageProps): React.JSX.Element
                       className="rounded p-0.5 hover:bg-amber-200"
                       onClick={(e) => {
                         e.stopPropagation()
-                        void handleRename(playlist.id)
+                        openRename(playlist)
                       }}
                     >
-                      ✎
+                      <Pencil className="size-3.5" />
                     </button>
                     <button
                       type="button"
@@ -191,7 +186,7 @@ export function PlaylistsPage({ onBack }: PlaylistsPageProps): React.JSX.Element
                       className="rounded p-0.5 text-danger hover:bg-danger/10"
                       onClick={(e) => {
                         e.stopPropagation()
-                        void handleRemove(playlist.id)
+                        openDelete(playlist)
                       }}
                     >
                       <Trash2 className="size-3.5" />
@@ -282,6 +277,33 @@ export function PlaylistsPage({ onBack }: PlaylistsPageProps): React.JSX.Element
           )}
         </div>
       </div>
+
+      {renameTarget ? (
+        <PlaylistNameDialog
+          open
+          title={t('playlist.rename')}
+          initialName={renameTarget.name}
+          onOpenChange={(open) => {
+            if (!open) setRenameTarget(null)
+          }}
+          onSubmit={async (name) => {
+            await rename(renameTarget.id, name)
+          }}
+        />
+      ) : null}
+      {deleteTarget ? (
+        <DeletePlaylistDialog
+          open
+          playlistName={deleteTarget.name}
+          onOpenChange={(open) => {
+            if (!open) setDeleteTarget(null)
+          }}
+          onConfirm={async () => {
+            await remove(deleteTarget.id)
+            if (selectedId === deleteTarget.id) setSelectedId(null)
+          }}
+        />
+      ) : null}
     </div>
   )
 }

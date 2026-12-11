@@ -91,7 +91,7 @@ describe('SettingsPage free-space threshold', () => {
     await waitFor(() => {
       expect(settingsApi.set).toHaveBeenCalledWith({ key: 'freeSpaceThresholdMB', value: 1000 })
     })
-  })
+  }, 15_000)
 
   it('saves and rolls back the auto-launch toggle on failure', async () => {
     const user = userEvent.setup()

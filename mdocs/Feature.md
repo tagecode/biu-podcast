@@ -149,11 +149,11 @@
 
 ### 6.1 播客搜索
 
-- [ ] 集成公开播客目录 API（如 Apple Podcasts RSS、Podcast Index）
-- [ ] 按关键词搜索播客
+- [x] 集成公开播客目录 API（当前为 iTunes Search API；Podcast Index 作为后续第二数据源）
+- [x] 按关键词搜索播客
 - [ ] 按分类浏览
 - [ ] 热门推荐
-- [ ] 搜索结果收藏/订阅
+- [x] 搜索结果收藏/订阅
 
 ### 6.2 内容搜索
 

@@ -21,6 +21,10 @@ export const IPC_CHANNELS = {
     /** Main → renderer: deep link wants to subscribe to a feed. */
     deepLinkSubscribe: 'subscription:deep-link-subscribe'
   },
+  discovery: {
+    /** Renderer → main: search the podcast directory. */
+    search: 'discovery:search'
+  },
   episode: {
     listByPodcast: 'episode:list-by-podcast',
     getById: 'episode:get-by-id',

@@ -1,3 +1,4 @@
+import type { DiscoverSearchResult } from '@shared/ipc-contract'
 import type { Folder, IpcResult, Podcast } from '@shared/types'
 
 export async function listSubscriptions(): Promise<Podcast[]> {
@@ -74,4 +75,12 @@ export async function setPodcastFolder(podcastId: string, folderId: string | nul
 export function unwrap<T>(result: IpcResult<T>): T {
   if (!result.ok) throw new Error(result.error.message)
   return result.data
+}
+
+export async function searchPodcasts(
+  query: string,
+  limit = 25,
+  country = 'CN'
+): Promise<DiscoverSearchResult> {
+  return unwrap(await window.api.discovery.search({ query, limit, country }))
 }

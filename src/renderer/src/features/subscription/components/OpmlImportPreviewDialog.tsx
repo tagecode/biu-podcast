@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -51,12 +52,10 @@ export function OpmlImportPreviewDialog({
         ) : (
           <div className="min-h-0 space-y-2">
             <label className="flex items-center gap-2 text-sm text-ink">
-              <input
-                type="checkbox"
-                className="accent-amber-600"
+              <Checkbox
                 checked={allSelected}
-                onChange={(event) => {
-                  if (event.target.checked) {
+                onCheckedChange={(checked) => {
+                  if (checked) {
                     setSelected(new Set(items.map((_, index) => index)))
                   } else {
                     setSelected(new Set())
@@ -69,14 +68,13 @@ export function OpmlImportPreviewDialog({
               {items.map((item, index) => (
                 <li key={`${item.feedUrl}-${index}`}>
                   <label className="flex items-start gap-2 text-sm">
-                    <input
-                      type="checkbox"
-                      className="mt-0.5 accent-amber-600"
+                    <Checkbox
+                      className="mt-0.5"
                       checked={selected.has(index)}
                       aria-label={item.title}
-                      onChange={(event) => {
+                      onCheckedChange={(checked) => {
                         const next = new Set(selected)
-                        if (event.target.checked) next.add(index)
+                        if (checked) next.add(index)
                         else next.delete(index)
                         setSelected(next)
                       }}

@@ -20,6 +20,38 @@ export const SetPausedInputSchema = z.object({
   paused: z.boolean()
 })
 
+/** Search the podcast directory (iTunes Search API, no account/key required). */
+export const SearchPodcastsInputSchema = z.object({
+  query: z.string().trim().min(1).max(100),
+  limit: z.number().int().min(1).max(50).optional().default(25),
+  /** iTunes storefront country; the renderer picks it from the UI language. */
+  country: z
+    .string()
+    .regex(/^[A-Z]{2}$/, '国家代码必须是两个大写字母')
+    .optional()
+    .default('CN')
+})
+export type SearchPodcastsInput = z.input<typeof SearchPodcastsInputSchema>
+
+/** One podcast returned by the directory search. */
+export interface DiscoveredPodcast {
+  /** iTunes collection id, useful for future link resolution. */
+  appleId: number
+  title: string
+  author: string | null
+  coverUrl: string | null
+  feedUrl: string
+  episodeCount: number | null
+  genre: string | null
+  /** true when the normalized feed URL is already subscribed locally. */
+  subscribed: boolean
+}
+
+export interface DiscoverSearchResult {
+  query: string
+  items: DiscoveredPodcast[]
+}
+
 /** No payload — dialog-based OPML import/export. */
 export const OpmlActionInputSchema = z.object({})
 

@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Playlist, PlaylistItem } from '@shared/types'
@@ -71,14 +71,28 @@ describe('PlaylistsPage context menu', () => {
     vi.restoreAllMocks()
   })
 
-  it('renames a playlist from the native context menu', async () => {
-    vi.spyOn(window, 'prompt').mockReturnValue('夜间')
+  it('renames a playlist from the context menu with the app dialog', async () => {
     showContextMenu.mockResolvedValueOnce({ ok: true as const, data: 'rename' })
     render(<PlaylistsPage onBack={() => undefined} />)
 
     fireEvent.contextMenu(screen.getByText('晚间'))
+    const input = await screen.findByLabelText('列表名称')
+    fireEvent.change(input, { target: { value: '夜间' } })
+    fireEvent.click(screen.getByRole('button', { name: '确定' }))
     await waitFor(() => {
       expect(rename).toHaveBeenCalledWith({ playlistId: 'pl-1', name: '夜间' })
+    })
+  })
+
+  it('deletes a playlist from the context menu with the app dialog', async () => {
+    showContextMenu.mockResolvedValueOnce({ ok: true as const, data: 'delete' })
+    render(<PlaylistsPage onBack={() => undefined} />)
+
+    fireEvent.contextMenu(screen.getByText('晚间'))
+    const dialog = await screen.findByRole('dialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '删除播放列表' }))
+    await waitFor(() => {
+      expect(deletePlaylist).toHaveBeenCalledWith({ playlistId: 'pl-1' })
     })
   })
 

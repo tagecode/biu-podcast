@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Dialog,
   DialogContent,
@@ -66,12 +67,7 @@ export function UnsubscribeDialog({
           </DialogDescription>
         </DialogHeader>
         <label className="flex items-start gap-3 rounded-md border border-line bg-paper px-3 py-3">
-          <input
-            type="checkbox"
-            className="mt-1 accent-amber-600"
-            checked={deleteData}
-            onChange={(event) => setDeleteData(event.target.checked)}
-          />
+          <Checkbox className="mt-1" checked={deleteData} onCheckedChange={setDeleteData} />
           <div>
             <Label className="text-sm font-medium text-ink">
               {t('subscription.deleteDataLabel')}

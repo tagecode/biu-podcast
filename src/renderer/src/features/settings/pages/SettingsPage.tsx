@@ -2,6 +2,8 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip'
 import type { ImportPreview } from '@shared/backup'
 import type {
   CleanupPreview,
@@ -565,13 +567,10 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
               <div className="mt-1 text-xs text-muted">{t('settings.autoLaunchHint')}</div>
             </div>
             <label className="flex cursor-pointer items-center">
-              <input
-                type="checkbox"
+              <Checkbox
                 aria-label={t('settings.autoLaunch')}
-                className="accent-amber-600"
                 checked={autoLaunchEnabled}
-                onChange={(e) => {
-                  const next = e.target.checked
+                onCheckedChange={(next) => {
                   setAutoLaunchEnabled(next)
                   void settingsApi.setSetting('autoLaunchEnabled', next).catch((err) => {
                     setAutoLaunchEnabled(!next)
@@ -595,14 +594,13 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
               <div className="mt-1 text-xs text-muted">{t('settings.openFullDefaultHint')}</div>
             </div>
             <label className="flex cursor-pointer items-center">
-              <input
-                type="checkbox"
-                className="accent-amber-600"
+              <Checkbox
+                aria-label={t('settings.openFullDefault')}
                 checked={openFullDefault}
-                onChange={(e) => {
-                  setOpenFullDefault(e.target.checked)
+                onCheckedChange={(next) => {
+                  setOpenFullDefault(next)
                   void settingsApi
-                    .setSetting('openFullPlayerDefault', e.target.checked)
+                    .setSetting('openFullPlayerDefault', next)
                     .catch((err) =>
                       setError(err instanceof Error ? err.message : t('settings.saveFailed'))
                     )
@@ -620,14 +618,13 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
               <div className="mt-1 text-xs text-muted">{t('settings.notificationsHint')}</div>
             </div>
             <label className="flex cursor-pointer items-center">
-              <input
-                type="checkbox"
-                className="accent-amber-600"
+              <Checkbox
+                aria-label={t('settings.notifications')}
                 checked={notificationsEnabled}
-                onChange={(e) => {
-                  setNotificationsEnabled(e.target.checked)
+                onCheckedChange={(next) => {
+                  setNotificationsEnabled(next)
                   void settingsApi
-                    .setSetting('notificationsEnabled', e.target.checked)
+                    .setSetting('notificationsEnabled', next)
                     .catch((err) =>
                       setError(err instanceof Error ? err.message : t('settings.saveFailed'))
                     )
@@ -645,14 +642,13 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
               <div className="mt-1 text-xs text-muted">{t('settings.closeToTrayHint')}</div>
             </div>
             <label className="flex cursor-pointer items-center">
-              <input
-                type="checkbox"
-                className="accent-amber-600"
+              <Checkbox
+                aria-label={t('settings.closeToTray')}
                 checked={closeToTray}
-                onChange={(e) => {
-                  setCloseToTray(e.target.checked)
+                onCheckedChange={(next) => {
+                  setCloseToTray(next)
                   void settingsApi
-                    .setSetting('closeToTray', e.target.checked)
+                    .setSetting('closeToTray', next)
                     .catch((err) =>
                       setError(err instanceof Error ? err.message : t('settings.saveFailed'))
                     )
@@ -677,9 +673,18 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
           <div className="flex items-center justify-between gap-4 border-b border-line py-4">
             <div className="min-w-0 flex-1">
               <div className="text-sm font-medium text-ink">{t('settings.downloadDir')}</div>
-              <div className="mt-1 truncate text-xs text-muted" title={downloadDir}>
-                {downloadDir || t('settings.getDir')}
-              </div>
+              {downloadDir ? (
+                <TooltipProvider delayDuration={400}>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <div className="mt-1 truncate text-xs text-muted">{downloadDir}</div>
+                    </TooltipTrigger>
+                    <TooltipContent className="max-w-md break-all">{downloadDir}</TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              ) : (
+                <div className="mt-1 truncate text-xs text-muted">{t('settings.getDir')}</div>
+              )}
             </div>
             <div className="flex shrink-0 items-center gap-2">
               <Button
@@ -922,14 +927,13 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
               <div className="mt-1 text-xs text-muted">{t('settings.diagnosticsLoggingHint')}</div>
             </div>
             <label className="flex cursor-pointer items-center">
-              <input
-                type="checkbox"
-                className="accent-amber-600"
+              <Checkbox
+                aria-label={t('settings.diagnosticsLogging')}
                 checked={loggingEnabled}
-                onChange={(e) => {
-                  setLoggingEnabled(e.target.checked)
+                onCheckedChange={(next) => {
+                  setLoggingEnabled(next)
                   void settingsApi
-                    .setSetting('loggingEnabled', e.target.checked)
+                    .setSetting('loggingEnabled', next)
                     .catch((err) =>
                       setError(err instanceof Error ? err.message : t('settings.saveFailed'))
                     )

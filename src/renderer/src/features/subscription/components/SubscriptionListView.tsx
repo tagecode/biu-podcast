@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import {
   Select,
@@ -20,6 +21,7 @@ import type { EpisodeSearchHit, Folder, Podcast } from '@shared/types'
 
 import { AddSubscriptionDialog } from './AddSubscriptionDialog'
 import { DeleteFolderDialog } from './DeleteFolderDialog'
+import { DiscoverDialog } from './DiscoverDialog'
 import { EmptyState } from './EmptyState'
 import { FolderNameDialog } from './FolderNameDialog'
 import { PickFolderDialog } from './PickFolderDialog'
@@ -45,6 +47,7 @@ export function SubscriptionListView({
   onOpenEpisode
 }: SubscriptionListViewProps): React.JSX.Element {
   const [dialogOpen, setDialogOpen] = useState(false)
+  const [discoverOpen, setDiscoverOpen] = useState(false)
   const [unsubscribeTarget, setUnsubscribeTarget] = useState<Podcast | null>(null)
   const [downloadedOnly, setDownloadedOnly] = useState(false)
   const [episodeHits, setEpisodeHits] = useState<EpisodeSearchHit[]>([])
@@ -235,32 +238,46 @@ export function SubscriptionListView({
             <SelectItem value="title">{t('subscription.sortName')}</SelectItem>
           </SelectContent>
         </Select>
-        <select
-          className="h-10 w-[9.5rem] shrink-0 rounded-md border border-line bg-surface px-3 text-sm text-ink outline-none hover:border-amber-600/60 focus-visible:border-amber-600 focus-visible:ring-[3px] focus-visible:ring-amber-600/15"
-          aria-label={t('subscription.filterFolder')}
+        <Select
           value={folderFilter}
-          onChange={(event) => setFolderFilter(event.target.value)}
+          onValueChange={(value) => setFolderFilter(value as FolderFilter)}
         >
-          <option value="all">{t('subscription.folderAll')}</option>
-          {folders.map((folder) => (
-            <option key={folder.id} value={folder.id}>
-              {folder.name}
-            </option>
-          ))}
-          <option value="uncategorized">{t('subscription.uncategorized')}</option>
-        </select>
+          <SelectTrigger
+            className="w-[9.5rem] shrink-0"
+            aria-label={t('subscription.filterFolder')}
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">{t('subscription.folderAll')}</SelectItem>
+            {folders.map((folder) => (
+              <SelectItem key={folder.id} value={folder.id}>
+                {folder.name}
+              </SelectItem>
+            ))}
+            <SelectItem value="uncategorized">{t('subscription.uncategorized')}</SelectItem>
+          </SelectContent>
+        </Select>
         {searching ? (
           <label className="flex shrink-0 items-center gap-2 text-xs text-muted">
-            <input
-              type="checkbox"
-              className="size-3.5 accent-amber-600"
+            <Checkbox
               checked={downloadedOnly}
-              onChange={(event) => setDownloadedOnly(event.target.checked)}
+              onCheckedChange={setDownloadedOnly}
+              aria-label={t('subscription.downloadedOnly')}
             />
             {t('subscription.downloadedOnly')}
           </label>
         ) : null}
         <div className="flex-1" />
+        <Button
+          variant="ghost"
+          onClick={() => setDiscoverOpen(true)}
+          disabled={offline}
+          aria-label={t('subscription.discover')}
+        >
+          <Search className="size-4" />
+          {t('subscription.discover')}
+        </Button>
         <Button variant="ghost" onClick={() => setFolderNameDialog({ mode: 'create' })}>
           {t('subscription.newFolder')}
         </Button>
@@ -292,7 +309,7 @@ export function SubscriptionListView({
             {error}
           </div>
         ) : !searching && podcasts.length === 0 ? (
-          <EmptyState onAdd={() => setDialogOpen(true)} />
+          <EmptyState onAdd={() => setDialogOpen(true)} onDiscover={() => setDiscoverOpen(true)} />
         ) : (
           <>
             {podcasts.length === 0 && searching ? (
@@ -399,6 +416,7 @@ export function SubscriptionListView({
       </div>
 
       <AddSubscriptionDialog open={dialogOpen} onOpenChange={setDialogOpen} onSubmit={add} />
+      <DiscoverDialog open={discoverOpen} onOpenChange={setDiscoverOpen} onSubscribe={add} />
       <UnsubscribeDialog
         open={unsubscribeTarget !== null}
         podcastTitle={unsubscribeTarget?.title ?? ''}

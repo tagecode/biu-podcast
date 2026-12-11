@@ -12,6 +12,7 @@ import type {
   CreateNoteInput,
   CreatePlaylistInput,
   DeleteFolderInput,
+  DiscoverSearchResult,
   DownloadTaskIdInput,
   DownloadHistoryInput,
   EnqueueDownloadInput,
@@ -20,6 +21,7 @@ import type {
   GetAdjacentInput,
   GetChaptersInput,
   SearchEpisodesInput,
+  SearchPodcastsInput,
   GetEpisodeInput,
   ImportBackupInput,
   ImportOpmlItemsInput,
@@ -125,6 +127,10 @@ const api = {
       ipcRenderer.on(IPC_CHANNELS.subscription.deepLinkSubscribe, listener)
       return () => ipcRenderer.removeListener(IPC_CHANNELS.subscription.deepLinkSubscribe, listener)
     }
+  },
+  discovery: {
+    search: (input: SearchPodcastsInput): Promise<IpcResult<DiscoverSearchResult>> =>
+      ipcRenderer.invoke(IPC_CHANNELS.discovery.search, input)
   },
   episode: {
     listByPodcast: (input: ListEpisodesInput): Promise<IpcResult<EpisodeListPage>> =>

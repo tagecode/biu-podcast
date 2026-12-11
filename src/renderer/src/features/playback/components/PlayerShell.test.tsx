@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Episode, Podcast } from '@shared/types'
 
-import { MiniPlayer } from './PlayerShell'
+import { FullScreenPlayer, MiniPlayer } from './PlayerShell'
 import { usePlaybackStore } from '../store'
 
 function makePodcast(): Podcast {
@@ -70,5 +70,12 @@ describe('MiniPlayer', () => {
   it('names the play button for keyboard and assistive tech', () => {
     render(<MiniPlayer />)
     expect(screen.getByRole('button', { name: '播放' })).toBeInTheDocument()
+  })
+
+  it('exposes an accessible seek slider in the full player', () => {
+    usePlaybackStore.setState({ view: 'full' })
+    render(<FullScreenPlayer />)
+    const slider = screen.getByLabelText('播放进度')
+    expect(slider).toHaveAttribute('role', 'slider')
   })
 })
