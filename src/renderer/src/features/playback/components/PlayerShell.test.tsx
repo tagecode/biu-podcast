@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react'
+import { cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { Episode, Podcast } from '@shared/types'
@@ -77,5 +77,25 @@ describe('MiniPlayer', () => {
     render(<FullScreenPlayer />)
     const slider = screen.getByLabelText('播放进度')
     expect(slider).toHaveAttribute('role', 'slider')
+  })
+
+  it('does not toggle playback when Space is used in an input or IME composition', () => {
+    usePlaybackStore.setState({ view: 'full', isPlaying: false })
+    render(
+      <>
+        <input aria-label="搜索" />
+        <FullScreenPlayer />
+      </>
+    )
+    const input = screen.getByLabelText('搜索')
+
+    fireEvent.keyDown(input, { key: ' ', code: 'Space' })
+    expect(usePlaybackStore.getState().isPlaying).toBe(false)
+
+    fireEvent.keyDown(input, { key: ' ', code: 'Space', isComposing: true })
+    expect(usePlaybackStore.getState().isPlaying).toBe(false)
+
+    fireEvent.keyDown(window, { key: ' ', code: 'Space', isComposing: true })
+    expect(usePlaybackStore.getState().isPlaying).toBe(false)
   })
 })

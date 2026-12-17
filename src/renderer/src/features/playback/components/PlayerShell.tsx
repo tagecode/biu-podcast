@@ -33,6 +33,20 @@ import { useDownloadStore } from '@/features/download/store'
 import { fetchRegisteredShortcuts, formatAccelerator } from '../lib/shortcut-hints'
 import type { RegisteredShortcuts } from '@shared/ipc-contract'
 
+/**
+ * Keyboard shortcuts must not fire while the user is typing or operating a
+ * native control (search boxes, IME candidates, sliders, buttons, selects…).
+ */
+function isInteractiveKeyTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false
+  if (target.isContentEditable) return true
+  return (
+    target.closest(
+      'input, textarea, select, button, a, [contenteditable], [role="button"], [role="slider"], [role="combobox"], [role="menuitem"], [role="option"]'
+    ) !== null
+  )
+}
+
 export function MiniPlayer(): React.JSX.Element | null {
   const { t } = useTranslation()
   const currentEpisode = usePlaybackStore((state) => state.currentEpisode)
@@ -270,8 +284,16 @@ export function FullScreenPlayer(): React.JSX.Element | null {
   // Keyboard shortcuts: Space = play/pause, ←/→ = ±10s, ↑/↓ = volume.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent): void => {
-      // Radix Slider handles its own arrow keys; don't seek twice.
-      if (event.target instanceof Element && event.target.closest('[role="slider"]')) return
+      // Ignore typing, IME confirmation (Space), and controls that handle
+      // their own keys (e.g. Radix Select/Slider, buttons).
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.key === 'Process' ||
+        isInteractiveKeyTarget(event.target)
+      ) {
+        return
+      }
       const state = usePlaybackStore.getState()
       if (event.code === 'Space') {
         event.preventDefault()
