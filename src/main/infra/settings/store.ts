@@ -20,7 +20,9 @@ const defaults: AppSettings = {
   loggingEnabled: true,
   freeSpaceThresholdMB: 500,
   shortcutBindings: {},
-  autoLaunchEnabled: false
+  autoLaunchEnabled: false,
+  autoDownloadPolicy: 'off',
+  downloadConcurrency: 2
 }
 
 // electron-store v9+ is ESM-only. electron-vite externalizes it into CJS
@@ -63,7 +65,9 @@ export class SettingsStore {
       loggingEnabled: this.store.get('loggingEnabled'),
       freeSpaceThresholdMB: this.store.get('freeSpaceThresholdMB'),
       shortcutBindings: this.store.get('shortcutBindings'),
-      autoLaunchEnabled: this.store.get('autoLaunchEnabled')
+      autoLaunchEnabled: this.store.get('autoLaunchEnabled'),
+      autoDownloadPolicy: this.store.get('autoDownloadPolicy'),
+      downloadConcurrency: this.store.get('downloadConcurrency')
     }
   }
 

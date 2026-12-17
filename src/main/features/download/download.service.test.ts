@@ -409,6 +409,216 @@ function makeStreamResponse(
   }
 }
 
+describe('DownloadService auto-download and concurrency', () => {
+  function seedPodcastWithEpisodes(
+    db: ReturnType<typeof createTestDb>['db'],
+    options: {
+      podcastId?: string
+      count?: number
+      isPaused?: boolean
+      policy?: 'off' | 'latest-1' | 'latest-3' | 'latest-5' | null
+    } = {}
+  ): string[] {
+    const podcastId = options.podcastId ?? 'pod-1'
+    const count = options.count ?? 3
+    db.insert(schema.podcasts)
+      .values({
+        id: podcastId,
+        feedUrl: `https://example.com/feed-${podcastId}.xml`,
+        title: `Podcast ${podcastId}`,
+        description: null,
+        coverUrl: null,
+        author: null,
+        language: null,
+        isPaused: options.isPaused ?? false,
+        autoDownloadPolicy: options.policy ?? null,
+        subscribedAt: 1700000000000,
+        lastFetchedAt: 1700000000000,
+        lastFetchStatus: 'ok'
+      })
+      .run()
+    const repo = new EpisodeRepository(db)
+    repo.insertMany(
+      podcastId,
+      Array.from({ length: count }, (_, index) => ({
+        title: `EP${index + 1}`,
+        descriptionHtml: null,
+        publishedAt: 1700000000000 + index,
+        audioUrl: `https://example.com/ep${index + 1}.mp3`,
+        durationSec: 600,
+        fileSizeBytes: 1024,
+        guid: `guid-${index + 1}`
+      }))
+    )
+    return db
+      .select()
+      .from(schema.episodes)
+      .where(eq(schema.episodes.podcastId, podcastId))
+      .all()
+      .sort((a, b) => a.publishedAt - b.publishedAt)
+      .map((episode) => episode.id)
+  }
+
+  it('auto-download follows the global latest-1 policy', async () => {
+    const { db } = createTestDb()
+    const ids = seedPodcastWithEpisodes(db)
+    const settings = createTestSettings()
+    settings.set('autoDownloadPolicy', 'latest-1')
+    const service = new DownloadService({
+      db,
+      settings,
+      runner: blockedRunner,
+      isOnline: () => true
+    })
+
+    const result = await service.autoDownloadNewEpisodes('pod-1', ids)
+    expect(result.enqueued).toBe(1)
+    expect(service.list().map((task) => task.episodeId)).toEqual([ids[2]])
+  })
+
+  it('per-podcast policy overrides the global one (off)', async () => {
+    const { db } = createTestDb()
+    const ids = seedPodcastWithEpisodes(db, { policy: 'off' })
+    const settings = createTestSettings()
+    settings.set('autoDownloadPolicy', 'latest-3')
+    const service = new DownloadService({
+      db,
+      settings,
+      runner: blockedRunner,
+      isOnline: () => true
+    })
+
+    const result = await service.autoDownloadNewEpisodes('pod-1', ids)
+    expect(result.enqueued).toBe(0)
+    expect(service.list()).toHaveLength(0)
+  })
+
+  it('auto-download skips paused podcasts and offline state', async () => {
+    const { db } = createTestDb()
+    const pausedIds = seedPodcastWithEpisodes(db, { podcastId: 'paused', isPaused: true })
+    const activeIds = seedPodcastWithEpisodes(db, { podcastId: 'active' })
+    const settings = createTestSettings()
+    settings.set('autoDownloadPolicy', 'latest-1')
+
+    const pausedService = new DownloadService({
+      db,
+      settings,
+      runner: blockedRunner,
+      isOnline: () => true
+    })
+    expect((await pausedService.autoDownloadNewEpisodes('paused', pausedIds)).enqueued).toBe(0)
+
+    const offlineService = new DownloadService({
+      db,
+      settings,
+      runner: blockedRunner,
+      isOnline: () => false
+    })
+    expect((await offlineService.autoDownloadNewEpisodes('active', activeIds)).enqueued).toBe(0)
+    expect(pausedService.list()).toHaveLength(0)
+  })
+
+  it('auto-download honors latest-3 and returns early for empty or missing podcasts', async () => {
+    const { db } = createTestDb()
+    const ids = seedPodcastWithEpisodes(db, { count: 4 })
+    const settings = createTestSettings()
+    settings.set('autoDownloadPolicy', 'latest-3')
+    const service = new DownloadService({
+      db,
+      settings,
+      runner: blockedRunner,
+      isOnline: () => true
+    })
+
+    await service.autoDownloadNewEpisodes('pod-1', ids)
+    expect(
+      service
+        .list()
+        .map((task) => task.episodeId)
+        .sort()
+    ).toEqual([ids[1], ids[2], ids[3]].sort())
+    expect(await service.autoDownloadNewEpisodes('pod-1', [])).toEqual({ enqueued: 0, skipped: 0 })
+    expect(await service.autoDownloadNewEpisodes('missing', ids)).toEqual({
+      enqueued: 0,
+      skipped: ids.length
+    })
+  })
+
+  it('auto-download skips when all candidates are played and when disk is full', async () => {
+    const { db } = createTestDb()
+    const ids = seedPodcastWithEpisodes(db)
+    const episodes = new EpisodeRepository(db)
+    for (const id of ids) episodes.markPlayed(id)
+    const settings = createTestSettings()
+    settings.set('autoDownloadPolicy', 'latest-3')
+    const service = new DownloadService({
+      db,
+      settings,
+      runner: blockedRunner,
+      isOnline: () => true
+    })
+    expect(await service.autoDownloadNewEpisodes('pod-1', ids)).toEqual({
+      enqueued: 0,
+      skipped: ids.length
+    })
+
+    const freshIds = seedPodcastWithEpisodes(db, { podcastId: 'fresh' })
+    const fullService = new DownloadService({
+      db,
+      settings,
+      runner: blockedRunner,
+      isOnline: () => true,
+      storage: {
+        checkFreeSpace: vi.fn(async () => ({
+          enough: false,
+          freeBytes: 1,
+          thresholdBytes: 500 * 1024 * 1024
+        }))
+      } as never
+    })
+    expect(await fullService.autoDownloadNewEpisodes('fresh', freshIds)).toEqual({
+      enqueued: 0,
+      skipped: freshIds.length
+    })
+  })
+
+  it('auto-download skips played episodes', async () => {
+    const { db } = createTestDb()
+    const ids = seedPodcastWithEpisodes(db)
+    new EpisodeRepository(db).markPlayed(ids[2])
+    const settings = createTestSettings()
+    settings.set('autoDownloadPolicy', 'latest-1')
+    const service = new DownloadService({
+      db,
+      settings,
+      runner: blockedRunner,
+      isOnline: () => true
+    })
+
+    await service.autoDownloadNewEpisodes('pod-1', ids)
+    expect(service.list().map((task) => task.episodeId)).toEqual([ids[1]])
+  })
+
+  it('setConcurrency changes how many downloads run at once', async () => {
+    const { db } = createTestDb()
+    const ids = seedPodcastWithEpisodes(db)
+    const service = new DownloadService({
+      db,
+      settings: createTestSettings(),
+      runner: blockedRunner
+    })
+
+    await service.enqueueMany(ids)
+    await wait(30)
+    expect(service.list().filter((task) => task.status === 'downloading')).toHaveLength(2)
+    expect(service.list().filter((task) => task.status === 'queued')).toHaveLength(1)
+
+    service.setConcurrency(3)
+    await wait(30)
+    expect(service.list().filter((task) => task.status === 'downloading')).toHaveLength(3)
+  })
+})
+
 describe('downloadToFile', () => {
   it('downloads a full file when server returns 200', async () => {
     const { db } = createTestDb()

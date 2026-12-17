@@ -11,6 +11,7 @@ import type {
   OpmlPreviewResult,
   UpdateStatus
 } from '@shared/ipc-contract'
+import type { AutoDownloadPolicy } from '@shared/types'
 import { OpmlImportPreviewDialog } from '@/features/subscription/components/OpmlImportPreviewDialog'
 import { useSubscriptionStore } from '@/features/subscription/store'
 import { formatFileSize } from '@/lib/format'
@@ -96,6 +97,8 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
   const [loggingEnabled, setLoggingEnabled] = useState(true)
   const [freeSpaceThreshold, setFreeSpaceThreshold] = useState<string>('500')
   const [autoLaunchEnabled, setAutoLaunchEnabled] = useState(false)
+  const [autoDownloadPolicy, setAutoDownloadPolicy] = useState<AutoDownloadPolicy>('off')
+  const [downloadConcurrency, setDownloadConcurrency] = useState<string>('2')
   const [pendingImport, setPendingImport] = useState<{
     filePath: string
     preview: ImportPreview
@@ -118,6 +121,8 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
       setLoggingEnabled(settings.loggingEnabled)
       setFreeSpaceThreshold(String(settings.freeSpaceThresholdMB ?? 500))
       setAutoLaunchEnabled(settings.autoLaunchEnabled)
+      setAutoDownloadPolicy(settings.autoDownloadPolicy ?? 'off')
+      setDownloadConcurrency(String(settings.downloadConcurrency ?? 2))
     })
     // Resolve the actual download directory (default or custom).
     void window.api.download.getDir().then((r) => {
@@ -331,6 +336,24 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
     const mb = Number(value)
     if (Number.isFinite(mb) && mb >= 0) {
       void settingsApi.setSetting('freeSpaceThresholdMB', mb).catch((e) => {
+        setError(e instanceof Error ? e.message : t('settings.saveFailed'))
+      })
+    }
+  }
+
+  const handleAutoDownloadPolicyChange = (value: string): void => {
+    const policy = value as AutoDownloadPolicy
+    setAutoDownloadPolicy(policy)
+    void settingsApi.setSetting('autoDownloadPolicy', policy).catch((e) => {
+      setError(e instanceof Error ? e.message : t('settings.saveFailed'))
+    })
+  }
+
+  const handleDownloadConcurrencyChange = (value: string): void => {
+    setDownloadConcurrency(value)
+    const concurrency = Number(value)
+    if (Number.isInteger(concurrency) && concurrency >= 1 && concurrency <= 5) {
+      void settingsApi.setSetting('downloadConcurrency', concurrency).catch((e) => {
         setError(e instanceof Error ? e.message : t('settings.saveFailed'))
       })
     }
@@ -702,6 +725,51 @@ export function SettingsPage({ onBack, onOpenAbout }: SettingsPageProps): React.
                 {t('settings.chooseDir')}
               </Button>
             </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 border-b border-line py-4">
+            <div>
+              <div className="text-sm font-medium text-ink">{t('settings.autoDownloadPolicy')}</div>
+              <div className="mt-1 text-xs text-muted">{t('settings.autoDownloadPolicyHint')}</div>
+            </div>
+            <Select value={autoDownloadPolicy} onValueChange={handleAutoDownloadPolicyChange}>
+              <SelectTrigger className="w-40" aria-label={t('settings.autoDownloadPolicy')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="off">{t('settings.autoDownloadOff')}</SelectItem>
+                <SelectItem value="latest-1">
+                  {t('settings.autoDownloadLatest', { count: 1 })}
+                </SelectItem>
+                <SelectItem value="latest-3">
+                  {t('settings.autoDownloadLatest', { count: 3 })}
+                </SelectItem>
+                <SelectItem value="latest-5">
+                  {t('settings.autoDownloadLatest', { count: 5 })}
+                </SelectItem>
+              </SelectContent>
+            </Select>
+          </div>
+
+          <div className="flex items-center justify-between gap-4 border-b border-line py-4">
+            <div>
+              <div className="text-sm font-medium text-ink">
+                {t('settings.downloadConcurrency')}
+              </div>
+              <div className="mt-1 text-xs text-muted">{t('settings.downloadConcurrencyHint')}</div>
+            </div>
+            <Select value={downloadConcurrency} onValueChange={handleDownloadConcurrencyChange}>
+              <SelectTrigger className="w-24" aria-label={t('settings.downloadConcurrency')}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="1">1</SelectItem>
+                <SelectItem value="2">2</SelectItem>
+                <SelectItem value="3">3</SelectItem>
+                <SelectItem value="4">4</SelectItem>
+                <SelectItem value="5">5</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           <div className="border-b border-line py-4">

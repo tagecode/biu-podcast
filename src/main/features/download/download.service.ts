@@ -4,28 +4,39 @@ import { mkdir, rename, rm, stat } from 'fs/promises'
 import { join } from 'path'
 import { pipeline } from 'stream/promises'
 import { Readable } from 'stream'
-import { app } from 'electron'
+import { app, net } from 'electron'
 
 import { EpisodeRepository } from '../episode/episode.repository'
 import { getDb, type AppDatabase } from '../../infra/db/client'
 import { showNotification } from '../../infra/notification'
 import { t } from '../../infra/i18n'
 import { settingsStore, SettingsStore } from '../../infra/settings/store'
+import { logError } from '../../infra/logger'
 import { AppError } from '@shared/errors'
 import { IPC_CHANNELS } from '@shared/ipc-channels'
-import type { DownloadTask, Episode } from '@shared/types'
+import type { AutoDownloadPolicy, DownloadTask, Episode } from '@shared/types'
 import { broadcast } from '../../ipc/register'
 
 import { DownloadQueue, type QueueTask, type DownloadRunner } from './download-queue'
 import { DownloadRepository } from './download.repository'
 import { assertDownloadComplete } from './integrity'
 import { StorageService } from '../storage/storage.service'
+import { SubscriptionRepository } from '../subscription/subscription.repository'
 
 export interface DownloadServiceDeps {
   db?: AppDatabase
   settings?: SettingsStore
   runner?: DownloadRunner
   storage?: StorageService
+  /** Injectable connectivity check for tests; defaults to Electron's net.isOnline(). */
+  isOnline?: () => boolean
+}
+
+export function autoDownloadLimit(policy: AutoDownloadPolicy): number {
+  if (policy === 'latest-1') return 1
+  if (policy === 'latest-3') return 3
+  if (policy === 'latest-5') return 5
+  return 0
 }
 
 export function getDownloadDir(settings: SettingsStore): string {
@@ -110,8 +121,10 @@ export class DownloadService {
   private readonly settings: SettingsStore
   private readonly downloads: DownloadRepository
   private readonly episodes: EpisodeRepository
+  private readonly subscriptions: SubscriptionRepository
   private readonly queue: DownloadQueue
   private readonly storage: StorageService
+  private readonly isOnline: () => boolean
   private started = false
   /** When each task began actually downloading (taskId → timestamp). */
   private readonly downloadStartedAt = new Map<string, number>()
@@ -121,13 +134,26 @@ export class DownloadService {
     this.settings = deps.settings ?? settingsStore
     this.downloads = new DownloadRepository(this.db)
     this.episodes = new EpisodeRepository(this.db)
+    this.subscriptions = new SubscriptionRepository(this.db)
     this.storage = deps.storage ?? new StorageService({ db: this.db, settings: this.settings })
+    this.isOnline =
+      deps.isOnline ??
+      (() => {
+        try {
+          return net.isOnline()
+        } catch {
+          return true
+        }
+      })
 
     const defaultRunner: DownloadRunner = async (task, signal, onProgress) => {
       return downloadToFile(task, signal, onProgress, this.episodes, this.settings)
     }
 
-    this.queue = new DownloadQueue(deps.runner ?? defaultRunner)
+    this.queue = new DownloadQueue(
+      deps.runner ?? defaultRunner,
+      this.settings.getAll().downloadConcurrency ?? 2
+    )
 
     this.queue.onEvent((event) => {
       if (event.type === 'progress') {
@@ -297,6 +323,58 @@ export class DownloadService {
       }
     }
     return { enqueued, skipped }
+  }
+
+  /**
+   * Auto-download policy for episodes inserted by a feed refresh. Only the
+   * newly added ids are considered; the existing back-catalog is never
+   * enqueued. Honors the per-podcast override, the global default, pause state,
+   * offline state, played/downloaded/active tasks, and free-space checks.
+   */
+  async autoDownloadNewEpisodes(
+    podcastId: string,
+    episodeIds: string[]
+  ): Promise<{ enqueued: number; skipped: number }> {
+    if (episodeIds.length === 0) return { enqueued: 0, skipped: 0 }
+    const podcast = this.subscriptions.findById(podcastId)
+    if (!podcast || podcast.isPaused) return { enqueued: 0, skipped: episodeIds.length }
+
+    const policy = podcast.autoDownloadPolicy ?? this.settings.getAll().autoDownloadPolicy
+    const limit = autoDownloadLimit(policy)
+    if (limit === 0 || !this.isOnline()) {
+      return { enqueued: 0, skipped: episodeIds.length }
+    }
+
+    const candidates = episodeIds
+      .map((episodeId) => this.episodes.findById(episodeId))
+      .filter(
+        (episode): episode is Episode =>
+          episode !== null &&
+          !episode.isPlayed &&
+          !episode.isDownloaded &&
+          episode.downloadStatus !== 'queued' &&
+          episode.downloadStatus !== 'downloading' &&
+          episode.downloadStatus !== 'paused'
+      )
+    candidates.sort((a, b) => b.publishedAt - a.publishedAt || b.id.localeCompare(a.id))
+    const selected = candidates.slice(0, limit).map((episode) => episode.id)
+    if (selected.length === 0) return { enqueued: 0, skipped: episodeIds.length }
+
+    try {
+      return await this.enqueueMany(selected)
+    } catch (error) {
+      logError(
+        'download',
+        `auto-download skipped for "${podcast.title}": ${
+          error instanceof Error ? error.message : String(error)
+        }`
+      )
+      return { enqueued: 0, skipped: episodeIds.length }
+    }
+  }
+
+  setConcurrency(value: number): void {
+    this.queue.setConcurrency(value)
   }
 
   list(): DownloadTask[] {

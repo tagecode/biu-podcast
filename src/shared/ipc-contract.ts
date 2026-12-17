@@ -20,6 +20,14 @@ export const SetPausedInputSchema = z.object({
   paused: z.boolean()
 })
 
+export const AutoDownloadPolicySchema = z.enum(['off', 'latest-1', 'latest-3', 'latest-5'])
+
+export const SetAutoDownloadPolicyInputSchema = z.object({
+  podcastId: z.string().min(1),
+  policy: AutoDownloadPolicySchema.nullable()
+})
+export type SetAutoDownloadPolicyInput = z.infer<typeof SetAutoDownloadPolicyInputSchema>
+
 /** Search the podcast directory (iTunes Search API, no account/key required). */
 export const SearchPodcastsInputSchema = z.object({
   query: z.string().trim().min(1).max(100),
@@ -217,7 +225,9 @@ export const SetSettingInputSchema = z.object({
     'cleanupRetentionDays',
     'loggingEnabled',
     'freeSpaceThresholdMB',
-    'autoLaunchEnabled'
+    'autoLaunchEnabled',
+    'autoDownloadPolicy',
+    'downloadConcurrency'
   ]),
   value: z.union([z.number().nullable(), z.string(), z.boolean()])
 })

@@ -1,5 +1,5 @@
 import type { DiscoverSearchResult } from '@shared/ipc-contract'
-import type { Folder, IpcResult, Podcast } from '@shared/types'
+import type { AutoDownloadPolicy, Folder, IpcResult, Podcast } from '@shared/types'
 
 export async function listSubscriptions(): Promise<Podcast[]> {
   const result = await window.api.subscription.list()
@@ -69,6 +69,14 @@ export async function deleteFolder(folderId: string): Promise<void> {
 
 export async function setPodcastFolder(podcastId: string, folderId: string | null): Promise<void> {
   const result = await window.api.subscription.setPodcastFolder({ podcastId, folderId })
+  if (!result.ok) throw new Error(result.error.message)
+}
+
+export async function setAutoDownloadPolicy(
+  podcastId: string,
+  policy: AutoDownloadPolicy | null
+): Promise<void> {
+  const result = await window.api.subscription.setAutoDownloadPolicy({ podcastId, policy })
   if (!result.ok) throw new Error(result.error.message)
 }
 

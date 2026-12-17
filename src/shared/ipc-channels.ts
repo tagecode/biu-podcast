@@ -17,6 +17,7 @@ export const IPC_CHANNELS = {
     renameFolder: 'subscription:rename-folder',
     deleteFolder: 'subscription:delete-folder',
     setPodcastFolder: 'subscription:set-podcast-folder',
+    setAutoDownloadPolicy: 'subscription:set-auto-download-policy',
     changed: 'subscription:changed',
     /** Main → renderer: deep link wants to subscribe to a feed. */
     deepLinkSubscribe: 'subscription:deep-link-subscribe'

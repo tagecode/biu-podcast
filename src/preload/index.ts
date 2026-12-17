@@ -45,6 +45,7 @@ import type {
   SaveQueueInput,
   SetPausedInput,
   SetPodcastFolderInput,
+  SetAutoDownloadPolicyInput,
   SetSettingInput,
   ShortcutConfig,
   ShortcutSetInput,
@@ -114,6 +115,8 @@ const api = {
       ipcRenderer.invoke(IPC_CHANNELS.subscription.deleteFolder, input),
     setPodcastFolder: (input: SetPodcastFolderInput): Promise<IpcResult<void>> =>
       ipcRenderer.invoke(IPC_CHANNELS.subscription.setPodcastFolder, input),
+    setAutoDownloadPolicy: (input: SetAutoDownloadPolicyInput): Promise<IpcResult<void>> =>
+      ipcRenderer.invoke(IPC_CHANNELS.subscription.setAutoDownloadPolicy, input),
     onChanged: (callback: (podcasts: Podcast[]) => void): (() => void) => {
       const listener = (_event: Electron.IpcRendererEvent, podcasts: Podcast[]): void =>
         callback(podcasts)

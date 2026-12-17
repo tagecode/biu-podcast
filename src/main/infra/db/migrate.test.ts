@@ -37,6 +37,11 @@ describe('migrateDatabase', () => {
     expect(applied.map((r) => r.hash)).toContain('0005_episode_chapters_url.sql')
     expect(applied.map((r) => r.hash)).toContain('0006_episode_link.sql')
     expect(applied.map((r) => r.hash)).toContain('0007_folders.sql')
+    expect(applied.map((r) => r.hash)).toContain('0008_auto_download.sql')
+    const podcastCols = sqlite.prepare("PRAGMA table_info('podcasts')").all() as Array<{
+      name: string
+    }>
+    expect(podcastCols.some((c) => c.name === 'auto_download_policy')).toBe(true)
 
     // New tables/columns exist.
     const playbackQueue = sqlite
@@ -65,7 +70,8 @@ describe('migrateDatabase', () => {
       '0004_playback_queue.sql',
       '0005_episode_chapters_url.sql',
       '0006_episode_link.sql',
-      '0007_folders.sql'
+      '0007_folders.sql',
+      '0008_auto_download.sql'
     ]
     expect(count.n).toBe(files.length)
   })

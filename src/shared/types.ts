@@ -3,6 +3,9 @@ export type FetchStatus =
 
 export type DownloadTaskStatus = 'queued' | 'downloading' | 'paused' | 'completed' | 'failed'
 
+/** Auto-download policy for newly discovered episodes after a feed refresh. */
+export type AutoDownloadPolicy = 'off' | 'latest-1' | 'latest-3' | 'latest-5'
+
 /** Playback queue mode (also used for the persisted queue). */
 export type QueueMode = 'list' | 'repeat-one' | 'shuffle'
 
@@ -27,6 +30,8 @@ export interface Podcast {
   folderId?: string | null
   /** Resolved folder name for display. */
   folderName?: string | null
+  /** Per-podcast auto-download override; null/undefined = follow the global default. */
+  autoDownloadPolicy?: AutoDownloadPolicy | null
 }
 
 export interface Folder {
@@ -181,6 +186,10 @@ export interface AppSettings {
   shortcutBindings: Partial<Record<'toggle' | 'next' | 'previous', string>>
   /** Launch the app automatically at OS login. */
   autoLaunchEnabled: boolean
+  /** Global auto-download policy for newly discovered episodes. */
+  autoDownloadPolicy: AutoDownloadPolicy
+  /** Maximum number of concurrent downloads (1–5). */
+  downloadConcurrency: number
 }
 
 export interface PlaybackSession {

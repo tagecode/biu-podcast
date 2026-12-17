@@ -4,9 +4,16 @@ import { useTranslation } from 'react-i18next'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue
+} from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { cn } from '@/lib/utils'
-import type { Episode, Podcast } from '@shared/types'
+import type { AutoDownloadPolicy, Episode, Podcast } from '@shared/types'
 import { EPISODE_PAGE_SIZE } from '@shared/episode-list'
 import { showContextMenu } from '@/lib/context-menu'
 import { resolveCoverUrl } from '@/lib/cover-url'
@@ -39,6 +46,8 @@ export function PodcastDetailPage({
   const refreshSubscription = useSubscriptionStore((state) => state.refresh)
   const removeSubscription = useSubscriptionStore((state) => state.remove)
   const setSubscriptionPaused = useSubscriptionStore((state) => state.setPaused)
+  const setAutoDownloadPolicy = useSubscriptionStore((state) => state.setAutoDownloadPolicy)
+  const [policyError, setPolicyError] = useState<string | null>(null)
   const [episodes, setEpisodes] = useState<Episode[]>([])
   const [total, setTotal] = useState(0)
   const [unreadCount, setUnreadCount] = useState(0)
@@ -129,6 +138,16 @@ export function PodcastDetailPage({
     // result feedback (no modal needed for a bulk action).
     await enqueueMany(ids.slice(0, MAX_SWEEP))
   }, [enqueueMany, podcastId])
+
+  const handleAutoDownloadPolicyChange = (value: string): void => {
+    setPolicyError(null)
+    const policy = value === 'inherit' ? null : (value as AutoDownloadPolicy)
+    void setAutoDownloadPolicy(podcastId, policy).catch((saveError) => {
+      setPolicyError(
+        saveError instanceof Error ? saveError.message : t('subscription.autoDownloadSaveFailed')
+      )
+    })
+  }
 
   const openEpisodeDetail = useCallback(
     async (episodeId: string): Promise<void> => {
@@ -306,6 +325,38 @@ export function PodcastDetailPage({
                 >
                   {podcast.isPaused ? t('subscription.resume') : t('subscription.pause')}
                 </Button>
+              </div>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <span className="text-xs text-muted">{t('subscription.autoDownload')}</span>
+                <Select
+                  value={podcast.autoDownloadPolicy ?? 'inherit'}
+                  onValueChange={handleAutoDownloadPolicyChange}
+                >
+                  <SelectTrigger
+                    className="h-8 w-40 text-xs"
+                    aria-label={t('subscription.autoDownload')}
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="inherit">{t('subscription.autoDownloadInherit')}</SelectItem>
+                    <SelectItem value="off">{t('subscription.autoDownloadOff')}</SelectItem>
+                    <SelectItem value="latest-1">
+                      {t('subscription.autoDownloadLatest', { count: 1 })}
+                    </SelectItem>
+                    <SelectItem value="latest-3">
+                      {t('subscription.autoDownloadLatest', { count: 3 })}
+                    </SelectItem>
+                    <SelectItem value="latest-5">
+                      {t('subscription.autoDownloadLatest', { count: 5 })}
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+                {policyError ? (
+                  <span role="alert" className="text-xs text-danger">
+                    {policyError}
+                  </span>
+                ) : null}
               </div>
             </div>
           </div>

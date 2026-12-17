@@ -1,5 +1,5 @@
 import i18n from '@/lib/i18n'
-import type { Folder, Podcast } from '@shared/types'
+import type { AutoDownloadPolicy, Folder, Podcast } from '@shared/types'
 import { create } from 'zustand'
 
 import * as subscriptionApi from './api'
@@ -26,6 +26,7 @@ interface SubscriptionState {
   renameFolder: (folderId: string, name: string) => Promise<void>
   deleteFolder: (folderId: string) => Promise<void>
   setPodcastFolder: (podcastId: string, folderId: string | null) => Promise<void>
+  setAutoDownloadPolicy: (podcastId: string, policy: AutoDownloadPolicy | null) => Promise<void>
   setQuery: (query: string) => void
   setSortKey: (sortKey: SortKey) => void
   dismissRefreshResult: () => void
@@ -126,6 +127,10 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   },
   setPodcastFolder: async (podcastId, folderId) => {
     await subscriptionApi.setPodcastFolder(podcastId, folderId)
+    await get().load()
+  },
+  setAutoDownloadPolicy: async (podcastId, policy) => {
+    await subscriptionApi.setAutoDownloadPolicy(podcastId, policy)
     await get().load()
   },
   setQuery: (query) => set({ query }),

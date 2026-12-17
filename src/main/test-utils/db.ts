@@ -27,6 +27,7 @@ CREATE TABLE podcasts (
   last_fetched_at integer,
   last_fetch_status text,
   folder_id text,
+  auto_download_policy text,
   FOREIGN KEY (folder_id) REFERENCES folders(id)
 );
 CREATE TABLE episodes (

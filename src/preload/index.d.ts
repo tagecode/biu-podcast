@@ -42,6 +42,7 @@ import type {
   SaveQueueInput,
   SetPausedInput,
   SetPodcastFolderInput,
+  SetAutoDownloadPolicyInput,
   SetSettingInput,
   ShortcutConfig,
   ShortcutSetInput,
@@ -99,6 +100,7 @@ declare global {
         renameFolder: (input: RenameFolderInput) => Promise<IpcResult<Folder>>
         deleteFolder: (input: DeleteFolderInput) => Promise<IpcResult<void>>
         setPodcastFolder: (input: SetPodcastFolderInput) => Promise<IpcResult<void>>
+        setAutoDownloadPolicy: (input: SetAutoDownloadPolicyInput) => Promise<IpcResult<void>>
         onChanged: (callback: (podcasts: Podcast[]) => void) => () => void
         onDeepLinkSubscribe: (callback: (feedUrl: string) => void) => () => void
       }

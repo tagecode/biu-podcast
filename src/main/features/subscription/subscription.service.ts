@@ -9,7 +9,7 @@ import { settingsStore, SettingsStore } from '../../infra/settings/store'
 import { logError } from '../../infra/logger'
 import { AppError } from '@shared/errors'
 import type { OpmlPreviewItem, OpmlPreviewResult } from '@shared/ipc-contract'
-import type { FetchStatus, Folder, Podcast } from '@shared/types'
+import type { AutoDownloadPolicy, FetchStatus, Folder, Podcast } from '@shared/types'
 
 import { fetchAndParseFeed } from './feed-parser'
 import { normalizeFeedUrl, SubscriptionRepository } from './subscription.repository'
@@ -21,6 +21,8 @@ export interface SubscriptionServiceDeps {
   db?: AppDatabase
   settings?: SettingsStore
   covers?: CoverCache
+  /** Called with the ids inserted by a successful refresh (auto-download hook). */
+  onEpisodesAdded?: (podcastId: string, episodeIds: string[]) => void | Promise<void>
 }
 
 function getDownloadDir(settings: SettingsStore): string {
@@ -36,6 +38,7 @@ export class SubscriptionService {
   private readonly episodes: EpisodeRepository
   private readonly folders: FolderRepository
   private readonly covers: CoverCache
+  private episodesAddedHandler: SubscriptionServiceDeps['onEpisodesAdded'] | null
 
   constructor(deps: SubscriptionServiceDeps = {}) {
     this.db = deps.db ?? getDb()
@@ -44,6 +47,11 @@ export class SubscriptionService {
     this.episodes = new EpisodeRepository(this.db)
     this.folders = new FolderRepository(this.db)
     this.covers = deps.covers ?? new CoverCache()
+    this.episodesAddedHandler = deps.onEpisodesAdded ?? null
+  }
+
+  setEpisodesAddedHandler(handler: SubscriptionServiceDeps['onEpisodesAdded'] | null): void {
+    this.episodesAddedHandler = handler
   }
 
   private withCover(podcast: Podcast): Podcast {
@@ -103,7 +111,8 @@ export class SubscriptionService {
       isPaused: false,
       subscribedAt: now,
       lastFetchedAt: now,
-      lastFetchStatus: 'ok'
+      lastFetchStatus: 'ok',
+      autoDownloadPolicy: null
     }
 
     this.subscriptions.insertPodcast({
@@ -146,11 +155,12 @@ export class SubscriptionService {
         lastFetchedAt: now,
         lastFetchStatus: 'ok'
       })
-      const addedCount = this.episodes.insertMany(podcastId, parsed.episodes)
+      const addedIds = this.episodes.insertManyWithIds(podcastId, parsed.episodes)
+      const addedCount = addedIds.length
       await this.covers.cache(podcastId, parsed.coverUrl)
       const updated = this.subscriptions.findById(podcastId)
       if (!updated) throw new AppError('NOT_FOUND', '播客不存在')
-      return {
+      const result = {
         addedCount,
         podcast: {
           ...this.withCover(updated),
@@ -158,6 +168,21 @@ export class SubscriptionService {
           playedCount: this.episodes.countPlayed(podcastId)
         }
       }
+      // Auto-download only newly inserted episodes on refresh — never the
+      // existing back-catalog and never a paused subscription.
+      if (addedIds.length > 0 && !podcast.isPaused && this.episodesAddedHandler) {
+        try {
+          await this.episodesAddedHandler(podcastId, addedIds)
+        } catch (error) {
+          logError(
+            'download',
+            `auto-download failed for "${podcast.title}": ${
+              error instanceof Error ? error.message : String(error)
+            }`
+          )
+        }
+      }
+      return result
     } catch (error) {
       const status: FetchStatus =
         error instanceof AppError
@@ -368,6 +393,14 @@ export class SubscriptionService {
 
   setPodcastFolder(podcastId: string, folderId: string | null): void {
     this.folders.setPodcastFolder(podcastId, folderId)
+  }
+
+  setAutoDownloadPolicy(podcastId: string, policy: AutoDownloadPolicy | null): void {
+    const podcast = this.subscriptions.findById(podcastId)
+    if (!podcast) {
+      throw new AppError('NOT_FOUND', '播客不存在')
+    }
+    this.subscriptions.setAutoDownloadPolicy(podcastId, policy)
   }
 }
 

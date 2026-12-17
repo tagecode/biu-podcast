@@ -23,7 +23,8 @@ export const podcasts = sqliteTable('podcasts', {
   subscribedAt: integer('subscribed_at').notNull(),
   lastFetchedAt: integer('last_fetched_at'),
   lastFetchStatus: text('last_fetch_status'),
-  folderId: text('folder_id').references(() => folders.id, { onDelete: 'set null' })
+  folderId: text('folder_id').references(() => folders.id, { onDelete: 'set null' }),
+  autoDownloadPolicy: text('auto_download_policy')
 })
 
 export const episodes = sqliteTable('episodes', {

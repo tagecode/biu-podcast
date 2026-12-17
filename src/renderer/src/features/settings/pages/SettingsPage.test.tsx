@@ -25,6 +25,8 @@ function makeSettings(overrides: Partial<AppSettings> = {}): AppSettings {
     freeSpaceThresholdMB: 500,
     shortcutBindings: {},
     autoLaunchEnabled: false,
+    autoDownloadPolicy: 'off',
+    downloadConcurrency: 2,
     ...overrides
   }
 }
@@ -90,6 +92,27 @@ describe('SettingsPage free-space threshold', () => {
 
     await waitFor(() => {
       expect(settingsApi.set).toHaveBeenCalledWith({ key: 'freeSpaceThresholdMB', value: 1000 })
+    })
+  }, 15_000)
+
+  it('persists auto-download policy and download concurrency', async () => {
+    render(<SettingsPage onBack={() => {}} onOpenAbout={() => {}} />)
+    await screen.findByText('存储设置')
+
+    const policyTrigger = screen.getByLabelText('自动下载新集')
+    fireEvent.pointerDown(policyTrigger)
+    fireEvent.click(policyTrigger)
+    fireEvent.click(await screen.findByRole('option', { name: '自动下载最近 3 集' }))
+    await waitFor(() => {
+      expect(settingsApi.set).toHaveBeenCalledWith({ key: 'autoDownloadPolicy', value: 'latest-3' })
+    })
+
+    const concurrencyTrigger = screen.getByLabelText('下载并发数')
+    fireEvent.pointerDown(concurrencyTrigger)
+    fireEvent.click(concurrencyTrigger)
+    fireEvent.click(await screen.findByRole('option', { name: '4' }))
+    await waitFor(() => {
+      expect(settingsApi.set).toHaveBeenCalledWith({ key: 'downloadConcurrency', value: 4 })
     })
   }, 15_000)
 

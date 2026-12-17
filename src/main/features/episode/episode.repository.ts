@@ -29,7 +29,12 @@ export class EpisodeRepository {
   constructor(private readonly db: AppDatabase) {}
 
   insertMany(podcastId: string, items: ParsedFeedEpisode[]): number {
-    if (items.length === 0) return 0
+    return this.insertManyWithIds(podcastId, items).length
+  }
+
+  /** Insert new episodes and return the ids created by this call. */
+  insertManyWithIds(podcastId: string, items: ParsedFeedEpisode[]): string[] {
+    if (items.length === 0) return []
 
     const existing = this.db
       .select({
@@ -99,7 +104,7 @@ export class EpisodeRepository {
       })
     }
 
-    if (rows.length === 0 && backfills.length === 0) return 0
+    if (rows.length === 0 && backfills.length === 0) return []
 
     this.db.transaction((tx) => {
       for (let i = 0; i < rows.length; i += INSERT_CHUNK_SIZE) {
@@ -119,7 +124,7 @@ export class EpisodeRepository {
       }
     })
 
-    return rows.length
+    return rows.map((row) => row.id)
   }
 
   listByPodcastPage(podcastId: string, offset = 0, limit = 50): EpisodeListPage {

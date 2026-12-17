@@ -156,6 +156,99 @@ describe('SubscriptionService', () => {
     expect(db.select().from(schema.episodes).all()).toHaveLength(2)
   })
 
+  it('refresh notifies only newly inserted episode ids', async () => {
+    const { db, settings } = setup()
+    const onEpisodesAdded = vi.fn()
+    mockFetch.mockResolvedValue(makeFeed())
+    const service = new SubscriptionService({ db, settings, onEpisodesAdded })
+    const podcast = await service.add('https://example.com/feed.xml')
+    expect(onEpisodesAdded).not.toHaveBeenCalled()
+
+    mockFetch.mockResolvedValueOnce(
+      makeFeed({
+        episodes: [
+          {
+            title: 'EP1',
+            descriptionHtml: null,
+            publishedAt: 1700000000000,
+            audioUrl: 'https://example.com/ep1.mp3',
+            durationSec: 600,
+            fileSizeBytes: 1024,
+            guid: 'guid-1'
+          },
+          {
+            title: 'EP2',
+            descriptionHtml: null,
+            publishedAt: 1700001000000,
+            audioUrl: 'https://example.com/ep2.mp3',
+            durationSec: 300,
+            fileSizeBytes: 512,
+            guid: 'guid-2'
+          }
+        ]
+      })
+    )
+    await service.refresh(podcast.id)
+    const newId = db
+      .select()
+      .from(schema.episodes)
+      .all()
+      .find((episode) => episode.title === 'EP2')!.id
+    expect(onEpisodesAdded).toHaveBeenCalledTimes(1)
+    expect(onEpisodesAdded).toHaveBeenCalledWith(podcast.id, [newId])
+  })
+
+  it('refresh does not auto-download for paused podcasts', async () => {
+    const { db, settings } = setup()
+    const onEpisodesAdded = vi.fn()
+    mockFetch.mockResolvedValue(makeFeed())
+    const service = new SubscriptionService({ db, settings, onEpisodesAdded })
+    const podcast = await service.add('https://example.com/feed.xml')
+    service.setPaused(podcast.id, true)
+
+    mockFetch.mockResolvedValueOnce(
+      makeFeed({
+        episodes: [
+          {
+            title: 'EP1',
+            descriptionHtml: null,
+            publishedAt: 1700000000000,
+            audioUrl: 'https://example.com/ep1.mp3',
+            durationSec: 600,
+            fileSizeBytes: 1024,
+            guid: 'guid-1'
+          },
+          {
+            title: 'EP2',
+            descriptionHtml: null,
+            publishedAt: 1700001000000,
+            audioUrl: 'https://example.com/ep2.mp3',
+            durationSec: 300,
+            fileSizeBytes: 512,
+            guid: 'guid-2'
+          }
+        ]
+      })
+    )
+    await service.refresh(podcast.id)
+    expect(onEpisodesAdded).not.toHaveBeenCalled()
+  })
+
+  it('setAutoDownloadPolicy persists per-podcast override and null clears it', async () => {
+    const { db, settings } = setup()
+    mockFetch.mockResolvedValue(makeFeed())
+    const service = new SubscriptionService({ db, settings })
+    const podcast = await service.add('https://example.com/feed.xml')
+
+    service.setAutoDownloadPolicy(podcast.id, 'latest-3')
+    expect(service.list()[0].autoDownloadPolicy).toBe('latest-3')
+
+    service.setAutoDownloadPolicy(podcast.id, null)
+    expect(service.list()[0].autoDownloadPolicy).toBeNull()
+
+    expect(() => service.setAutoDownloadPolicy('missing', 'off')).toThrow('播客不存在')
+  })
+
   it('refresh: on failure keeps data and records failure status', async () => {
     const { db, settings } = setup()
     mockFetch.mockResolvedValue(makeFeed())

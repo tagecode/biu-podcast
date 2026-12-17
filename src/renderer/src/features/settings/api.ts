@@ -21,7 +21,9 @@ export async function setSetting(
     | 'cleanupRetentionDays'
     | 'loggingEnabled'
     | 'freeSpaceThresholdMB'
-    | 'autoLaunchEnabled',
+    | 'autoLaunchEnabled'
+    | 'autoDownloadPolicy'
+    | 'downloadConcurrency',
   value: number | boolean | string | null
 ): Promise<void> {
   const result = await window.api.settings.set({ key, value })

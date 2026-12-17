@@ -143,6 +143,26 @@ describe('PodcastDetailPage copy link', () => {
     })
   })
 
+  it('saves the per-podcast auto-download policy', async () => {
+    const setAutoDownloadPolicy = vi.fn(async () => undefined)
+    useSubscriptionStore.setState({
+      podcasts: [makePodcast({ autoDownloadPolicy: 'latest-1' })],
+      setAutoDownloadPolicy
+    } as never)
+
+    render(<PodcastDetailPage podcastId="pod-1" onBack={() => {}} />)
+
+    const trigger = await screen.findByLabelText('自动下载新集')
+    expect(trigger).toHaveTextContent('最近 1 集')
+    fireEvent.pointerDown(trigger)
+    fireEvent.click(trigger)
+    fireEvent.click(await screen.findByRole('option', { name: '跟随全局设置' }))
+
+    await waitFor(() => {
+      expect(setAutoDownloadPolicy).toHaveBeenCalledWith('pod-1', null)
+    })
+  })
+
   it('spins the refresh icon while the podcast feed is updating', async () => {
     let resolveRefresh: () => void = () => undefined
     const refresh = vi.fn(

@@ -3,7 +3,7 @@ import { eq, isNull, sql } from 'drizzle-orm'
 import type { AppDatabase } from '../../infra/db/client'
 import { episodes, folders, podcasts } from '../../infra/db/schema'
 import { htmlToPlainText } from '../../infra/sanitize/html'
-import type { FetchStatus, Podcast } from '@shared/types'
+import type { AutoDownloadPolicy, FetchStatus, Podcast } from '@shared/types'
 
 export function normalizeFeedUrl(feedUrl: string): string {
   const trimmed = feedUrl.trim()
@@ -123,6 +123,10 @@ export class SubscriptionRepository {
     this.db.update(podcasts).set({ isPaused: paused }).where(eq(podcasts.id, id)).run()
   }
 
+  setAutoDownloadPolicy(id: string, policy: AutoDownloadPolicy | null): void {
+    this.db.update(podcasts).set({ autoDownloadPolicy: policy }).where(eq(podcasts.id, id)).run()
+  }
+
   deletePodcast(id: string): void {
     this.db.delete(podcasts).where(eq(podcasts.id, id)).run()
   }
@@ -154,7 +158,8 @@ export class SubscriptionRepository {
       lastFetchedAt: row.lastFetchedAt,
       lastFetchStatus: row.lastFetchStatus as FetchStatus | null,
       folderId: row.folderId ?? null,
-      folderName: row.folderId ? (folderNames.get(row.folderId) ?? null) : null
+      folderName: row.folderId ? (folderNames.get(row.folderId) ?? null) : null,
+      autoDownloadPolicy: (row.autoDownloadPolicy as AutoDownloadPolicy | null) ?? null
     }
   }
 }

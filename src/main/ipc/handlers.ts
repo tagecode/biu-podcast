@@ -36,6 +36,8 @@ import {
   ReorderPlaylistInputSchema,
   SetPodcastFolderInputSchema,
   SetPausedInputSchema,
+  SetAutoDownloadPolicyInputSchema,
+  AutoDownloadPolicySchema,
   SetSettingInputSchema,
   ShortcutSetInputSchema,
   SaveQueueInputSchema,
@@ -70,6 +72,7 @@ import {
   onMediaSessionCommand,
   updateMediaSession
 } from '../infra/media-session/session'
+import { AppError } from '@shared/errors'
 import { broadcast, registerHandler, registerNoInputHandler, registerVoidHandler } from './register'
 
 export function registerSubscriptionHandlers(): void {
@@ -182,6 +185,15 @@ export function registerSubscriptionHandlers(): void {
     SetPodcastFolderInputSchema,
     async (_event, input) => {
       subscriptionService.setPodcastFolder(input.podcastId, input.folderId)
+      broadcast(IPC_CHANNELS.subscription.changed, subscriptionService.list())
+    }
+  )
+
+  registerVoidHandler(
+    IPC_CHANNELS.subscription.setAutoDownloadPolicy,
+    SetAutoDownloadPolicyInputSchema,
+    async (_event, input) => {
+      subscriptionService.setAutoDownloadPolicy(input.podcastId, input.policy)
       broadcast(IPC_CHANNELS.subscription.changed, subscriptionService.list())
     }
   )
@@ -393,12 +405,30 @@ export function registerSettingsHandlers(): void {
   registerNoInputHandler(IPC_CHANNELS.settings.get, () => settingsStore.getAll())
 
   registerVoidHandler(IPC_CHANNELS.settings.set, SetSettingInputSchema, async (_event, input) => {
+    if (input.key === 'autoDownloadPolicy') {
+      if (!AutoDownloadPolicySchema.safeParse(input.value).success) {
+        throw new AppError('INVALID_INPUT', '自动下载策略无效')
+      }
+    }
+    if (input.key === 'downloadConcurrency') {
+      if (
+        typeof input.value !== 'number' ||
+        !Number.isInteger(input.value) ||
+        input.value < 1 ||
+        input.value > 5
+      ) {
+        throw new AppError('INVALID_INPUT', '下载并发数需为 1–5 之间的整数')
+      }
+    }
     if (input.key === 'autoLaunchEnabled') {
       await autoLaunch.setEnabled(input.value === true)
     }
     settingsStore.set(input.key, input.value as never)
     if (input.key === 'autoRefreshMinutes') {
       autoRefreshScheduler.restart()
+    }
+    if (input.key === 'downloadConcurrency') {
+      downloadService.setConcurrency(input.value as number)
     }
     // Language change affects main-process UI (menu / tray / dock) — rebuild them.
     if (input.key === 'language') {
@@ -530,6 +560,9 @@ export function registerClipboardHandlers(): void {
 }
 
 export function registerAllHandlers(): void {
+  subscriptionService.setEpisodesAddedHandler(async (podcastId, episodeIds) => {
+    await downloadService.autoDownloadNewEpisodes(podcastId, episodeIds)
+  })
   registerSubscriptionHandlers()
   registerDiscoveryHandlers()
   registerEpisodeHandlers()
