@@ -29,16 +29,19 @@ jobs:
             platform: win
             arch: x64
             build_cmd: pnpm exec electron-builder --win --publish never
-          # macos-latest = macOS arm64 (Apple Silicon)
-          - os: macos-latest
+          # Build Apple Silicon on the Intel runner via cross-compilation.
+          # macos-latest (arm64) regularly sits in queue for 15+ minutes and
+          # gets cancelled; better-sqlite3 ships both arch prebuilds, so the
+          # x64 runner can package arm64 safely.
+          - os: macos-26-intel
             platform: mac
             arch: arm64
-            build_cmd: pnpm exec electron-builder --mac --publish never
-          # macos-26-intel = macOS x64 (Intel)；在 Apple Silicon runner 上交叉编译
+            build_cmd: pnpm exec electron-builder --mac --arm64 --publish never
+          # macos-26-intel = macOS x64 (Intel)
           - os: macos-26-intel
             platform: mac
             arch: x64
-            build_cmd: pnpm exec electron-builder --mac --publish never
+            build_cmd: pnpm exec electron-builder --mac --x64 --publish never
           - os: ubuntu-latest
             platform: linux
             arch: x64
