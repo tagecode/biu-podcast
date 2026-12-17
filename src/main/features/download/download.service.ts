@@ -150,10 +150,8 @@ export class DownloadService {
       return downloadToFile(task, signal, onProgress, this.episodes, this.settings)
     }
 
-    this.queue = new DownloadQueue(
-      deps.runner ?? defaultRunner,
-      this.settings.getAll().downloadConcurrency ?? 2
-    )
+    this.queue = new DownloadQueue(deps.runner ?? defaultRunner)
+    this.queue.setConcurrency(this.settings.getAll().downloadConcurrency ?? 2)
 
     this.queue.onEvent((event) => {
       if (event.type === 'progress') {

@@ -599,6 +599,17 @@ describe('DownloadService auto-download and concurrency', () => {
     expect(service.list().map((task) => task.episodeId)).toEqual([ids[1]])
   })
 
+  it('applies the persisted concurrency on startup', async () => {
+    const { db } = createTestDb()
+    const ids = seedPodcastWithEpisodes(db, { count: 3 })
+    const settings = createTestSettings()
+    settings.set('downloadConcurrency', 3)
+    const service = new DownloadService({ db, settings, runner: blockedRunner })
+    await service.enqueueMany(ids)
+    await wait(20)
+    expect(service.list().filter((task) => task.status === 'downloading')).toHaveLength(3)
+  })
+
   it('setConcurrency changes how many downloads run at once', async () => {
     const { db } = createTestDb()
     const ids = seedPodcastWithEpisodes(db)
